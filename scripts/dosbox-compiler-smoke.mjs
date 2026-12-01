@@ -112,9 +112,7 @@ await Promise.all([
   writeFile(join(dosyan, 'COMPILE.BAT'), compileBatch)
 ]);
 
-const run = spawnSync('xvfb-run', [
-  '-a',
-  'dosbox',
+const run = spawnSync('dosbox', [
   '-c', 'mount c ' + root.replaceAll('\\\\', '/'),
   '-c', 'c:',
   '-c', 'echo DRIVE_OK > DRIVE.TXT',
@@ -125,7 +123,7 @@ const run = spawnSync('xvfb-run', [
 ], {
   encoding: 'utf8',
   timeout: 30000,
-  env: { ...process.env, SDL_AUDIODRIVER: 'dummy', SDL_VIDEODRIVER: 'x11' }
+  env: { ...process.env, SDL_AUDIODRIVER: 'dummy', SDL_VIDEODRIVER: 'dummy' }
 });
 
 if (run.error) {

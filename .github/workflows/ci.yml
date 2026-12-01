@@ -21,6 +21,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Install DOSBox test dependencies
-        run: sudo apt-get update && sudo apt-get install --yes dosbox xvfb
+        run: sudo apt-get update && sudo apt-get install --yes dosbox
       - name: Compile and run a DOS C program
         run: npm run test:dos
