@@ -134,3 +134,13 @@ for (const required of [
 ]) {
   assert.ok(dosboxSource.includes(required), `DOS workspace setup is missing ${required}`);
 }
+
+
+for (const required of [
+  'autoStart: true',
+  'autoSave: true',
+  'fsChanges: { local: true }',
+  "type: 'Keyboard'"
+]) {
+  assert.ok(dosboxSource.includes(required), `DOS player setup is missing ${required}`);
+}
