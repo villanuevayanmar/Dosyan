@@ -3,62 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#080d12" />
-    <meta name="description" content="DOSBox browser prototype for DOSYAN." />
-    <title>DOSYAN — DOSBox Prototype</title>
+    <meta name="theme-color" content="#000080" />
+    <meta name="description" content="DOSYAN DOSBox workspace." />
+    <title>DOSYAN</title>
   </head>
   <body>
-    <div class="dosyan-page">
-      <header class="dosyan-header">
-        <a class="dosyan-brand" href="/" aria-label="Return to DOSYAN home">
-          <span class="dosyan-mark">D</span>
-          <span>DOSYAN</span>
-        </a>
-        <a class="back-link" href="/">BACK TO BGI LAB</a>
-      </header>
-
-      <main class="dosyan-main">
-        <div class="intro">
-          <p class="eyebrow">EMULATOR PROTOTYPE</p>
-          <h1>Browser DOSBox</h1>
-          <p>This page starts the DOS emulator automatically. The current bundle is intentionally small and does not contain Turbo C yet.</p>
-        </div>
-
-        <section class="emulator-panel" aria-label="DOSBox emulator">
-          <div class="emulator-heading">
-            <span>DOS ENVIRONMENT</span>
-            <span id="dosbox-status" class="status">LOADING RUNTIME</span>
-          </div>
-          <div id="dosbox-player">
-            <div class="loading-state" id="dosbox-loading">Loading DOSBox runtime…</div>
-          </div>
-        </section>
-
-        <section class="input-panel" aria-label="DOS keyboard controls">
-          <label for="dosbox-type">SEND TEXT TO DOS</label>
-          <div class="input-row">
-            <input id="dosbox-type" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command, then press Enter" />
-            <button id="dosbox-send" type="button">SEND</button>
-          </div>
-          <div class="key-row">
-            <button type="button" data-key="256">ESC</button>
-            <button type="button" data-key="257">ENTER</button>
-            <button type="button" data-key="263">←</button>
-            <button type="button" data-key="265">↑</button>
-            <button type="button" data-key="262">→</button>
-            <button type="button" data-key="264">↓</button>
-          </div>
-          <p class="input-help">Tap the text field to open your phone keyboard. The keys send input to the emulator.</p>
-        </section>
-
-        <p class="installation-note"><strong>Current limitation:</strong> This confirms the browser can start DOSBox. It is not Turbo C yet. The compiler, <code>stdio.h</code>, other Turbo C headers, libraries, and original BGI files must be supplied separately before C programs can compile.</p>
-      </main>
-
-      <footer class="dosyan-footer">
-        <span>DOSYAN · EXPERIMENTAL DOSBOX RUNTIME</span>
-        <span>js-dos v7 · UPSTREAM RUNTIME CDN</span>
-      </footer>
-    </div>
+    <main class="dosyan-screen">
+      <div id="dosbox-player" aria-label="DOSBox workspace">
+        <div class="loading-state">Starting…</div>
+      </div>
+      <p id="dosbox-status" class="sr-only" role="status" aria-live="polite">Starting DOSBox</p>
+    </main>
     <script type="module" src="/src/dosbox-preview.js"></script>
   </body>
 </html>

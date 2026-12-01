@@ -22,6 +22,11 @@ export default defineConfig({
       '/wccfiles.zip': {
         target: 'https://tyfkda.github.io',
         changeOrigin: true
+      },
+      '/jsdos-runtime': {
+        target: 'https://js-dos.com/v7/build/releases/latest/js-dos',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\\/jsdos-runtime/, '')
       }
     }
   }

@@ -1,22 +1,44 @@
 {
   "rewrites": [
     {
+      "source": "/jsdos-runtime/:path*",
+      "destination": "https://js-dos.com/v7/build/releases/latest/js-dos/:path*"
+    },
+    {
       "source": "/wccfiles.zip",
       "destination": "https://tyfkda.github.io/xcc/wccfiles.zip"
     }
   ],
   "headers": [
     {
+      "source": "/jsdos-runtime/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
       "source": "/wccfiles.zip",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
       ]
     },
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
       ]
     }
   ]

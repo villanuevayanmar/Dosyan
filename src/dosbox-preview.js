@@ -1,110 +1,75 @@
 import './dosbox-preview.css';
 
-const runtimeBase = 'https://js-dos.com/v7/build/releases/latest/js-dos/';
+const runtimeBase = '/jsdos-runtime/';
 const bundleUrl = '/dosyan-shell.jsdos';
 const player = document.querySelector('#dosbox-player');
 const status = document.querySelector('#dosbox-status');
-const input = document.querySelector('#dosbox-type');
-const sendButton = document.querySelector('#dosbox-send');
 
 let commandInterface = null;
+let runtimePromise = null;
 
-function setStatus(message, isError = false) {
+function setStatus(message) {
   status.textContent = message;
-  status.classList.toggle('error', isError);
 }
 
 function loadRuntime() {
   if (window.Dos && window.emulators) return Promise.resolve();
+  if (runtimePromise) return runtimePromise;
 
-  const existing = document.querySelector('script[data-jsdos-runtime]');
-  if (existing) {
-    return new Promise((resolve, reject) => {
-      existing.addEventListener('load', resolve, { once: true });
-      existing.addEventListener('error', reject, { once: true });
-    });
-  }
+  runtimePromise = new Promise((resolve, reject) => {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = runtimeBase + 'js-dos.css';
+    document.head.append(stylesheet);
 
-  const stylesheet = document.createElement('link');
-  stylesheet.rel = 'stylesheet';
-  stylesheet.href = runtimeBase + 'js-dos.css';
-  document.head.append(stylesheet);
-
-  return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = runtimeBase + 'js-dos.js';
-    script.dataset.jsdosRuntime = 'true';
     script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not load the js-dos runtime. Check your internet connection and retry.'));
+    script.onerror = () => reject(new Error('DOSBox runtime could not be loaded.'));
     document.head.append(script);
   });
+
+  return runtimePromise;
 }
-
-function pressKey(keyCode) {
-  if (!commandInterface) return;
-  commandInterface.simulateKeyPress(keyCode);
-}
-
-function sendText() {
-  if (!commandInterface) return;
-  const text = input.value;
-  if (!text) return;
-
-  for (const character of text) {
-    const code = character.codePointAt(0);
-    if (code > 255) continue;
-    commandInterface.simulateKeyPress(code);
-  }
-
-  commandInterface.simulateKeyPress(257);
-  input.value = '';
-  input.focus();
-}
-
-document.querySelectorAll('[data-key]').forEach(button => {
-  button.addEventListener('click', () => pressKey(Number(button.dataset.key)));
-});
-
-sendButton.addEventListener('click', sendText);
-input.addEventListener('keydown', event => {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    sendText();
-  }
-});
 
 async function startEmulator() {
   try {
-    setStatus('LOADING RUNTIME');
+    setStatus('Starting DOSBox');
     await loadRuntime();
 
     if (!window.Dos || !window.emulators) {
-      throw new Error('The js-dos runtime loaded but did not expose its browser API.');
+      throw new Error('DOSBox runtime did not initialize.');
     }
 
     window.emulators.pathPrefix = runtimeBase;
-    setStatus('STARTING DOSBOX');
-
     commandInterface = await window.Dos(player).run(bundleUrl);
-    document.querySelector('#dosbox-loading')?.remove();
-    setStatus('DOSBOX RUNNING');
+    player.querySelector('.loading-state')?.remove();
 
     commandInterface.events().onMessage((type, ...args) => {
-      if (type === 'error') setStatus('EMULATOR ERROR: ' + args.join(' '), true);
+      if (type === 'error') {
+        setStatus('DOSBox error: ' + args.join(' '));
+      }
     });
+
     commandInterface.events().onExit(() => {
       commandInterface = null;
-      setStatus('EMULATOR STOPPED');
+      setStatus('DOSBox stopped');
     });
+
+    setStatus('DOSBox ready');
   } catch (error) {
-    setStatus('STARTUP FAILED', true);
-    player.innerHTML = '<div class="loading-state" role="alert"></div>';
-    player.querySelector('.loading-state').textContent = error.message || String(error);
+    setStatus(error?.message || 'DOSBox failed to start');
+    player.replaceChildren();
+
+    const message = document.createElement('p');
+    message.className = 'runtime-error';
+    message.textContent = error?.message || 'DOSBox failed to start.';
+    player.append(message);
   }
 }
 
 startEmulator();
 
-window.addEventListener('beforeunload', () => {
+window.addEventListener('pagehide', () => {
   commandInterface?.exit();
-});
+}, { once: true });

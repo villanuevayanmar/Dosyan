@@ -58,3 +58,6 @@ Open [the DOSBox prototype](/dosbox.html) to test the browser emulator shell. It
 The prototype therefore boots to DOSBox's built-in shell and does not compile C programs yet. When an authorized Turbo C installation becomes available, it can be added as a separate user-provided disk image or installation package instead of being committed to this public repository.
 
 The js-dos v7 runtime is loaded from the project's official js-dos CDN. Its runtime assets require an internet connection the first time they load. Browser/mobile behavior still needs testing on a physical Android device.
+
+
+The js-dos v7 runtime is served through the same-origin `/jsdos-runtime/` route to keep browser worker scripts on the Dosyan origin. The DOSBox page is a minimal full-screen emulator workspace; Turbo C still needs to be supplied before it can open the IDE automatically.
