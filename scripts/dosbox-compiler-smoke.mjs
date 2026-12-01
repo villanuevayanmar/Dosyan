@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = await mkdtemp(join(tmpdir(), 'dosyan-compiler-'));
+const eol = String.fromCharCode(13, 10);
 const dosyan = join(root, 'DOSYAN');
 const bin = join(dosyan, 'BIN');
 const lib = join(dosyan, 'LIB');
@@ -104,7 +105,7 @@ const compileBatch = [
   'ECHO FAILED > STAGE.TXT',
   '',
   ':END'
-].join('\\n') + '\\n';
+].join(eol) + eol;
 
 await Promise.all([
   writeFile(join(dosyan, 'MAIN.C'), source),
@@ -114,7 +115,6 @@ await Promise.all([
 const run = spawnSync('xvfb-run', [
   '-a',
   'dosbox',
-  '-noconsole',
   '-c', 'mount c ' + root.replaceAll('\\\\', '/'),
   '-c', 'c:',
   '-c', 'cd \\DOSYAN',
@@ -122,8 +122,8 @@ const run = spawnSync('xvfb-run', [
   '-c', 'exit'
 ], {
   encoding: 'utf8',
-  timeout: 20000,
-  env: { ...process.env, SDL_AUDIODRIVER: 'dummy' }
+  timeout: 30000,
+  env: { ...process.env, SDL_AUDIODRIVER: 'dummy', SDL_VIDEODRIVER: 'x11' }
 });
 
 if (run.error) {
