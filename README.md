@@ -22,7 +22,7 @@ On phones, use the js-dos virtual keyboard button to type. The DOSYAN touch cont
 - **Editor:** DWED, a small DOS text editor with C syntax highlighting.
 - **Compiler:** Small-C 2.5 for 16-bit DOS.
 - **Assembler and linker:** Small-Assembler and YLink.
-- **C library:** the Small-C `STDIO.H` header and `CLIB.LIB` runtime.
+- **C library:** the Small-C `STDIO.H` header, `CLIB.LIB` runtime, and `ASM.LIB` helper routines.
 - **Console header:** DOSYAN's BIOS-based `CONIO.H` provides `getch`, `getche`, `kbhit`, and `clrscr`.
 
 The Small-C header declares a set of input/output, file, string, and character functions. The `STDLIB.H`, `STRING.H`, and `CTYPE.H` headers route to those declarations. They are not complete ISO C library implementations.
