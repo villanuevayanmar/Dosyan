@@ -76,22 +76,29 @@ const source = [
 
 const compileBatch = [
   '@ECHO OFF',
+  'ECHO BEFORE_CC > STAGE.TXT',
   'BIN\\CC MAIN -a > CC.LOG',
+  'ECHO AFTER_CC > STAGE.TXT',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'BIN\\ASM MAIN > ASM.LOG',
+  'ECHO AFTER_ASM > STAGE.TXT',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB -e=MAIN.EXE > LINK.LOG',
+  'ECHO AFTER_LINK > STAGE.TXT',
   'IF ERRORLEVEL 1 GOTO FAILED',
+  'ECHO BEFORE_RUN > STAGE.TXT',
   'MAIN.EXE < INPUT.TXT > RUN.LOG',
+  'ECHO AFTER_RUN > STAGE.TXT',
   'ECHO COMPILE_OK > DONE.TXT',
   'GOTO END',
   '',
   ':FAILED',
   'ECHO BUILD_FAILED > DONE.TXT',
+  'ECHO FAILED > STAGE.TXT',
   '',
   ':END',
   'EXIT'
-].join('\n') + '\n';
+].join('\\n') + '\\n';
 
 await Promise.all([
   writeFile(join(dosyan, 'MAIN.C'), source),
@@ -110,12 +117,18 @@ const run = spawnSync('xvfb-run', [
   '-c', 'exit'
 ], {
   encoding: 'utf8',
-  timeout: 60000,
+  timeout: 20000,
   env: { ...process.env, SDL_AUDIODRIVER: 'dummy' }
 });
 
 if (run.error) {
-  throw new Error('DOSBox smoke test could not start: ' + run.error.message);
+  const diagnosticFiles = ['STAGE.TXT', 'DONE.TXT', 'CC.LOG', 'ASM.LOG', 'LINK.LOG', 'RUN.LOG', 'MAIN.EXE', 'MAIN.OBJ', 'MAIN.ASM'];
+  const diagnostic = await Promise.all(diagnosticFiles.map(async name => {
+    const data = await readFile(join(dosyan, name)).catch(() => null);
+    if (!data) return name + ': MISSING';
+    return name + ': ' + (name.endsWith('.EXE') || name.endsWith('.OBJ') ? data.length + ' bytes' : data.toString('utf8'));
+  }));
+  throw new Error('DOSBox smoke test failed: ' + run.error.message + '\\n' + diagnostic.join('\\n'));
 }
 if (run.status !== 0) {
   throw new Error('DOSBox exited with status ' + run.status + '\\n' + (run.stderr || '') + '\\n' + (run.stdout || ''));
