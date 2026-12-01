@@ -1,69 +1,52 @@
 # Dosyan — BGI Lab
 
-A browser-based C practice environment with a small BGI-compatible graphics layer. It is designed for students who want to practise familiar `graphics.h` drawing calls on a phone without installing a desktop Linux environment.
+Dosyan is a browser-based C practice workspace for writing familiar BGI-style drawing calls on a phone or computer.
 
-## What it is (and is not)
+## Runtime
 
-- Compiles C in the browser to WebAssembly using YoWASP Clang.
-- Runs the compiled program in a WebAssembly System Interface (WASI) runtime.
-- Provides a small `graphics.h` compatibility header and C implementation that forwards drawing calls to a 640×480 HTML canvas.
-- Uses familiar calls such as `initgraph`, `circle`, `line`, `rectangle`, `ellipse`, `setcolor`, `putpixel`, `outtextxy`, `bar`, `getch`, `clrscr`, and `delay`.
-- Does **not** bundle Borland's Turbo C compiler, proprietary Turbo C files, or DOSBox. It is not a complete DOSBox emulator or a drop-in replacement for every BGI function.
+- **C compiler:** XCC's WCC WebAssembly compiler and its bundled C library.
+- **Graphics:** a small `graphics.h` compatibility header that turns familiar BGI calls into drawing events rendered on a 640×480 HTML canvas.
+- **Editor:** lightweight source editor with local autosave, file import/export, and optional example programs.
+- **Execution:** the compiler and program run in browser workers. Source code is not uploaded to a Dosyan backend.
 
-The compiler is configured for GNU C89 compatibility. This is close to the old C style used in many Turbo C classes, but it is not an exact Turbo C compiler: target `int` is 32-bit and some compiler-specific behavior differs. The BGI path passed to `initgraph` is accepted for source compatibility but ignored by the browser runtime.
+The compiler filesystem is fetched through a Vercel rewrite from the public XCC WebAssembly compiler distribution. The first run downloads and caches this small compiler archive; no Termux, SDL2, VNC, or desktop Linux installation is required.
 
-## Run locally
+## Important compatibility limits
 
-Requirements: Node.js 22.12+ and npm.
+Dosyan is **not DOSBox and does not run Borland Turbo C**. It uses a modern C compiler with a WebAssembly target and a BGI-compatible drawing interface. This is intended for practising common C syntax and drawing commands, not to guarantee identical behavior to Turbo C in the computer laboratory.
+
+Implemented drawing commands include:
+
+- `initgraph`, `closegraph`, `cleardevice`
+- `circle`, `line`, `rectangle`, `ellipse`, `arc`
+- `setcolor`, `setbkcolor`, `setfillstyle`, `setlinestyle`
+- `putpixel`, `outtextxy`, `bar`, `bar3d`
+- `fillellipse`, `pieslice`, `sector`, `drawpoly`, `fillpoly`
+- `getmaxx`, `getmaxy`, `delay`, `getch`, `clrscr`
+
+Some calls are approximations. `getpixel` currently returns 0; palette management, flood fill, image capture/restore, fonts, and the complete BGI API are not implemented. `getch` pauses graphics playback in the browser; it does not return the typed key to the C program.
+
+## Local development
+
+Requirements: Node.js 22+ and npm.
 
 ```sh
 npm install
 npm run dev
 ```
 
-For the compiler to run, the page needs cross-origin isolation so the worker can use `SharedArrayBuffer`. Vercel headers are configured in `vercel.json`. A local development server may require a browser that supports cross-origin isolation or a local proxy that adds the following headers:
-
-- `Cross-Origin-Opener-Policy: same-origin`
-- `Cross-Origin-Embedder-Policy: require-corp`
-
-Build and preview:
-
-```sh
-npm run build
-npm run preview
-```
-
-## BGI compatibility currently implemented
-
-| Function | Status |
-| --- | --- |
-| `initgraph`, `closegraph`, `restorecrtmode` | Implemented |
-| `circle`, `line`, `rectangle`, `ellipse`, `arc` | Implemented |
-| `putpixel`, `getpixel` | `putpixel` implemented; `getpixel` currently returns 0 |
-| `setcolor`, `getcolor`, `setbkcolor`, `getbkcolor` | Implemented |
-| `setfillstyle`, `setlinestyle` | Fill styles currently render as solid fills; line styles are approximated |
-| `bar`, `bar3d`, `fillellipse`, `pieslice`, `sector` | Basic support |
-| `outtextxy`, `moveto`, `lineto` | Implemented |
-| `drawpoly`, `fillpoly` | Implemented |
-| `getmaxx`, `getmaxy`, `setviewport`, `clearviewport`, `cleardevice` | Implemented |
-| `graphresult`, `grapherrormsg` | Basic stub |
-| `getch`, `getche`, `kbhit`, `clrscr`, `delay` | Basic support |
-
-Font styles, flood fill, image operations, palette operations, and the full BGI API are not implemented yet. Add only functions that are needed by your lesson programs and tests.
-
-## Tests
+Vite proxies `/wccfiles.zip` to the public XCC distribution during local development. The Vercel deployment uses the same path through an external rewrite.
 
 ```sh
 npm test
 npm run build
+npm run preview
 ```
 
-The smoke test compiles and runs C code against the compatibility layer and checks the drawing calls emitted by the program.
+## Examples
 
-## Third-party software
+The editor starts with a simple `stdio.h` Hello World program. The examples menu contains basic shapes and a moving-circle exercise. The user writes their own drawings; no finished submarine or other task-specific drawing is preloaded.
 
-- `@yowasp/clang`: Apache-2.0. Browser-hosted Clang/LLD toolchain.
-- `@bjorn3/browser_wasi_shim`: MIT OR Apache-2.0. Browser WASI runtime.
-- Vite: MIT.
+## Third-party runtime
 
-No proprietary Turbo C or Borland BGI binaries are included.
+The C compiler is provided by [tyfkda/xcc](https://github.com/tyfkda/xcc), an MIT-licensed project. See `THIRD_PARTY_NOTICES.md` for its license notice. The public browser distribution is served from [tyfkda.github.io/xcc](https://tyfkda.github.io/xcc/).

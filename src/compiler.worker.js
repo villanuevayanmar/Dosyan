@@ -1,137 +1,163 @@
-import { runClang } from '@yowasp/clang';
-import {
-  WASI,
-  File,
-  OpenFile,
-  ConsoleStdout,
-  PreopenDirectory
-} from '@bjorn3/browser_wasi_shim';
+import { WASI, WASIExitError } from '@wasmer/wasi';
+import { WasmFs } from '@wasmer/wasmfs';
+import { unzipSync } from 'fflate';
+import path from 'path-browserify';
 import graphicsHeader from './runtime/graphics.h?raw';
-import graphicsSource from './runtime/graphics.c?raw';
 import conioHeader from './runtime/conio.h?raw';
-import conioSource from './runtime/conio.c?raw';
 
-let keyState;
-let wasmMemory;
+const USER = 'wasm';
+const HOME = `/home/${USER}`;
+const TMP = '/tmp';
 const decoder = new TextDecoder();
 
-function print(type, text) {
-  self.postMessage({ type, text: String(text) });
+let wasmFs = null;
+let fs = null;
+let environment = {};
+let setupPromise = null;
+
+function post(type, extra = {}) {
+  self.postMessage({ type, ...extra });
 }
 
-function readCString(pointer) {
-  if (!wasmMemory || pointer === 0) return '';
-  const bytes = new Uint8Array(wasmMemory.buffer);
-  let end = pointer;
-  while (end < bytes.length && bytes[end] !== 0) end++;
-  return decoder.decode(bytes.subarray(pointer, end));
+function readText(buffer, offset, length) {
+  if (typeof buffer === 'string') return buffer;
+  const start = Number.isInteger(offset) ? offset : 0;
+  const size = Number.isInteger(length) ? length : buffer.byteLength - start;
+  return decoder.decode(buffer.subarray(start, start + size));
 }
 
-function waitForKey() {
-  if (!keyState) return 0;
-  print('wait-key', 'PROGRAM WAITING FOR A KEY');
-  while (Atomics.load(keyState, 0) === 0) {
-    Atomics.wait(keyState, 0, 0);
-  }
-  return Atomics.exchange(keyState, 0, 0);
-}
-
-function hostImports() {
-  const draw = (method, args) => self.postMessage({ type: 'draw', method, args });
-  return {
-    dosyan_bgi_init: (width, height) => draw('init', [width, height]),
-    dosyan_bgi_close: () => draw('close', []),
-    dosyan_bgi_clear: () => draw('clear', []),
-    dosyan_bgi_set_color: color => draw('setColor', [color]),
-    dosyan_bgi_set_background: color => draw('setBackground', [color]),
-    dosyan_bgi_set_fill: (pattern, color) => draw('setFill', [pattern, color]),
-    dosyan_bgi_set_line: (style, width) => draw('setLine', [style, width]),
-    dosyan_bgi_set_viewport: (left, top, right, bottom, clip) => draw('setViewport', [left, top, right, bottom, clip]),
-    dosyan_bgi_line: (x1, y1, x2, y2) => draw('line', [x1, y1, x2, y2]),
-    dosyan_bgi_rectangle: (left, top, right, bottom) => draw('rectangle', [left, top, right, bottom]),
-    dosyan_bgi_circle: (x, y, radius) => draw('circle', [x, y, radius]),
-    dosyan_bgi_ellipse: (x, y, start, end, rx, ry, fill) => draw('ellipse', [x, y, start, end, rx, ry, fill]),
-    dosyan_bgi_arc: (x, y, start, end, radius) => draw('arc', [x, y, start, end, radius]),
-    dosyan_bgi_pixel: (x, y, color) => draw('pixel', [x, y, color]),
-    dosyan_bgi_get_pixel: () => 0,
-    dosyan_bgi_text: (x, y, pointer) => draw('text', [x, y, readCString(pointer)]),
-    dosyan_bgi_bar: (left, top, right, bottom) => draw('bar', [left, top, right, bottom]),
-    dosyan_bgi_pieslice: (x, y, start, end, rx, ry, fill) => draw('pieslice', [x, y, start, end, rx, ry, fill]),
-    dosyan_bgi_poly: (pointer, count, fill) => {
-      if (!wasmMemory || count < 0 || count > 10000) return;
-      const values = new Int32Array(wasmMemory.buffer, pointer, count * 2);
-      draw('poly', [Array.from(values), fill]);
-    },
-    dosyan_console_clear: () => print('clear-console', ''),
-    dosyan_getch: waitForKey,
-    dosyan_kbhit: () => keyState && Atomics.load(keyState, 0) !== 0 ? 1 : 0,
-    dosyan_delay: milliseconds => {
-      if (keyState && milliseconds > 0) Atomics.wait(keyState, 1, 0, Math.min(milliseconds, 60000));
+function installOutputCapture() {
+  const originalWriteSync = fs.writeSync.bind(fs);
+  fs.writeSync = (fd, buffer, offset, length, position) => {
+    if (fd === 1 || fd === 2) {
+      post('console', {
+        text: readText(buffer, offset, length),
+        isError: fd === 2
+      });
     }
+    return originalWriteSync(fd, buffer, offset, length, position);
   };
 }
 
-async function compileAndRun({ source, keyBuffer }) {
-  keyState = new Int32Array(keyBuffer);
-  self.postMessage({ type: 'status', text: 'COMPILING C SOURCE…' });
+function makeDirectories() {
+  fs.mkdirSync(TMP, { recursive: true });
+  fs.mkdirSync(HOME, { recursive: true });
+}
 
-  const files = {
-    'main.c': source,
-    'graphics.h': graphicsHeader,
-    'graphics.c': graphicsSource,
-    'conio.h': conioHeader,
-    'conio.c': conioSource
-  };
-  const output = await runClang([
-    'clang',
-    '--target=wasm32-wasi',
-    '-std=gnu89',
-    '-O0',
-    '-Wno-implicit-function-declaration',
-    '-Wno-int-conversion',
-    '-Wl,--export-memory',
-    '-I.',
-    'main.c',
-    'graphics.c',
-    'conio.c',
+async function setup() {
+  if (setupPromise) return setupPromise;
+
+  setupPromise = (async () => {
+    post('status', { text: 'LOADING C TOOLCHAIN…' });
+
+    const response = await fetch('/wccfiles.zip');
+    if (!response.ok) {
+      throw new Error(`C toolchain download failed: HTTP ${response.status}`);
+    }
+
+    const archive = new Uint8Array(await response.arrayBuffer());
+    const files = unzipSync(archive);
+
+    wasmFs = new WasmFs();
+    fs = wasmFs.fs;
+
+    for (const [name, data] of Object.entries(files)) {
+      if (!data || data.byteLength === 0) continue;
+      const target = `/${name.replace(/^\/+/, '')}`;
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, data);
+    }
+
+    fs.mkdirSync('/usr/include', { recursive: true });
+    fs.writeFileSync('/usr/include/graphics.h', graphicsHeader);
+    fs.writeFileSync('/usr/include/conio.h', conioHeader);
+
+    environment = {
+      HOME,
+      INCLUDE: '/usr/include',
+      LIB: '/usr/lib',
+      PATH: '/usr/bin',
+      PWD: HOME,
+      USER
+    };
+
+    makeDirectories();
+    installOutputCapture();
+
+    if (!fs.existsSync('/usr/bin/cc')) {
+      throw new Error('The downloaded toolchain does not contain /usr/bin/cc.');
+    }
+
+    post('ready', { bytes: archive.byteLength });
+  })().catch(error => {
+    setupPromise = null;
+    throw error;
+  });
+
+  return setupPromise;
+}
+
+async function runWasi(filePath, args) {
+  const currentDirectory = environment.PWD || HOME;
+  const wasi = new WASI({
+    args,
+    env: environment,
+    bindings: {
+      ...WASI.defaultBindings,
+      fs,
+      path
+    },
+    preopens: {
+      '/': '/',
+      '.': currentDirectory
+    }
+  });
+
+  const binary = fs.readFileSync(filePath);
+  const { instance } = await WebAssembly.instantiate(binary, wasi.wasiImport);
+
+  if (instance.exports.memory) {
+    wasi.setMemory(instance.exports.memory);
+  }
+
+  try {
+    await wasi.start(instance);
+    return 0;
+  } catch (error) {
+    if (error instanceof WASIExitError) return error.code || 0;
+    throw error;
+  }
+}
+
+async function runProgram(source) {
+  await setup();
+  post('status', { text: 'COMPILING C SOURCE…' });
+
+  const injectedSource = `#include <graphics.h>\n#include <conio.h>\n${source}`;
+  fs.writeFileSync(`${HOME}/main.c`, injectedSource);
+
+  const compileCode = await runWasi('/usr/bin/cc', [
+    '/usr/bin/cc',
     '-o',
-    'program.wasm'
-  ], files, {
-    stdout: text => print('compiler-log', text),
-    stderr: text => print('compiler-log', text)
-  });
+    'program.wasm',
+    'main.c'
+  ]);
 
-  const wasmBytes = output['program.wasm'];
-  if (!wasmBytes) throw new Error('The compiler did not produce program.wasm.');
+  if (compileCode !== 0) {
+    post('done', { exitCode: compileCode });
+    return;
+  }
 
-  self.postMessage({ type: 'status', text: 'STARTING GRAPHICS PROGRAM…' });
-  const stdoutDecoder = new TextDecoder();
-  const stderrDecoder = new TextDecoder();
-  const stdout = new ConsoleStdout(buffer => print('stdout', stdoutDecoder.decode(buffer, { stream: true })));
-  const stderr = new ConsoleStdout(buffer => print('stderr', stderrDecoder.decode(buffer, { stream: true })));
-  const fds = [
-    new OpenFile(new File([])),
-    stdout,
-    stderr,
-    new PreopenDirectory('.', [])
-  ];
-  const wasi = new WASI(['program'], [], fds);
-  const module = await WebAssembly.compile(wasmBytes);
-  const instance = await WebAssembly.instantiate(module, {
-    wasi_snapshot_preview1: wasi.wasiImport,
-    env: hostImports()
-  });
-  wasmMemory = instance.exports.memory;
-  if (!wasmMemory) throw new Error('The program memory was not exported.');
-  const exitCode = wasi.start(instance);
-  self.postMessage({ type: 'finished', exitCode });
+  post('status', { text: 'RUNNING PROGRAM…' });
+  const runCode = await runWasi(`${HOME}/program.wasm`, ['program.wasm']);
+  post('done', { exitCode: runCode });
 }
 
 self.onmessage = async event => {
   if (event.data?.type !== 'run') return;
   try {
-    await compileAndRun(event.data);
+    await runProgram(event.data.source || '');
   } catch (error) {
-    print('error', error?.message || error);
+    post('error', { message: error?.message || String(error) });
   }
 };

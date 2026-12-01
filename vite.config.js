@@ -7,7 +7,12 @@ export default defineConfig({
     assetsInlineLimit: 0,
     sourcemap: false
   },
-  worker: {
-    format: 'es'
+  server: {
+    proxy: {
+      '/wccfiles.zip': {
+        target: 'https://tyfkda.github.io',
+        changeOrigin: true
+      }
+    }
   }
 });

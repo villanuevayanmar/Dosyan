@@ -18,13 +18,24 @@ const COLORS = [
   '#000000', '#0000AA', '#00AA00', '#00AAAA', '#AA0000', '#AA00AA', '#AA5500', '#AAAAAA',
   '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
 ];
-const STORE_KEY = 'dosyan.source.v1';
+const STORE_KEY = 'dosyan.source.v2';
 
-let worker = null;
-let sharedKeys = null;
-let running = false;
+let compilerWorker = null;
+let programRunning = false;
 let waitingForKey = false;
+let keyResume = null;
+let outputBuffer = '';
+let playbackQueue = [];
+let playbackActive = false;
 let runTimer = null;
+
+let currentColor = 15;
+let backgroundColor = 0;
+let fillColor = 15;
+let fillPattern = 1;
+let lineStyle = 0;
+let lineWidth = 1;
+let viewport = { left: 0, top: 0, right: 639, bottom: 479, clip: 1 };
 
 function setStatus(text, state = 'ready') {
   runStatus.innerHTML = `<span class="status-dot ${state}"></span><span>${text}</span>`;
@@ -45,14 +56,15 @@ function saveSource() {
   }
 }
 
-function appendConsole(message, type = 'normal') {
+function appendConsoleText(text, isError = false) {
+  if (!text) return;
   if (consoleOutput.textContent === 'Dosyan C/BGI lab ready.\nCompiler loads when you press RUN.') {
     consoleOutput.textContent = '';
   }
-  const span = document.createElement('span');
-  span.className = type === 'error' ? 'console-error' : '';
-  span.textContent = `${message}\n`;
-  consoleOutput.append(span);
+  const node = document.createElement('span');
+  if (isError) node.className = 'console-error';
+  node.textContent = text;
+  consoleOutput.append(node);
   consoleOutput.scrollTop = consoleOutput.scrollHeight;
 }
 
@@ -60,244 +72,384 @@ function color(index) {
   return COLORS[((Number(index) % 16) + 16) % 16];
 }
 
-let currentColor = 15;
-let backgroundColor = 0;
-let fillColor = 15;
-let fillPattern = 1;
-let lineStyle = 0;
-let lineWidth = 1;
-let viewport = { left: 0, top: 0, right: 639, bottom: 479, clip: 1 };
-
 function canvasPoint(x, y) {
   return [viewport.left + x, viewport.top + y];
 }
 
-function inViewport() {
+function clipViewport() {
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(viewport.left, viewport.top, viewport.right - viewport.left + 1, viewport.bottom - viewport.top + 1);
-  ctx.clip();
+  if (viewport.clip) {
+    ctx.beginPath();
+    ctx.rect(
+      viewport.left,
+      viewport.top,
+      viewport.right - viewport.left + 1,
+      viewport.bottom - viewport.top + 1
+    );
+    ctx.clip();
+  }
 }
 
 function applyStroke() {
   ctx.strokeStyle = color(currentColor);
   ctx.lineWidth = lineWidth === 3 ? 3 : 1;
-  ctx.setLineDash(lineStyle === 1 ? [1, 3] : lineStyle === 2 ? [8, 3, 2, 3] : lineStyle === 3 ? [6, 4] : []);
+  ctx.setLineDash(
+    lineStyle === 1 ? [1, 3] :
+    lineStyle === 2 ? [8, 3, 2, 3] :
+    lineStyle === 3 ? [6, 4] : []
+  );
 }
 
-function fillShape() {
-  ctx.fillStyle = color(fillColor);
-  if (fillPattern === 0) return false;
-  if (fillPattern !== 1) {
-    ctx.save();
-    ctx.fillStyle = color(fillColor);
-    return true;
-  }
-  return true;
-}
-
-function finishFill(pattern) {
-  if (pattern !== 1) ctx.restore();
-}
-
-function draw(method, args) {
-  if (method === 'init') {
-    canvas.width = args[0] || 640;
-    canvas.height = args[1] || 480;
-    viewport = { left: 0, top: 0, right: canvas.width - 1, bottom: canvas.height - 1, clip: 1 };
-    currentColor = 15; backgroundColor = 0; fillColor = 15; fillPattern = 1; lineStyle = 0; lineWidth = 1;
+function draw(method, args = []) {
+  if (method === 'INIT') {
+    canvas.width = 640;
+    canvas.height = 480;
+    viewport = { left: 0, top: 0, right: 639, bottom: 479, clip: 1 };
+    currentColor = 15;
+    backgroundColor = 0;
+    fillColor = 15;
+    fillPattern = 1;
+    lineStyle = 0;
+    lineWidth = 1;
     ctx.fillStyle = color(backgroundColor);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     overlay.hidden = true;
     return;
   }
-  if (method === 'close') return;
-  if (method === 'circle') {
-    args = [args[0], args[1], 0, 360, args[2], args[2], 0];
-    method = 'ellipse';
+
+  if (method === 'CLOSE') return;
+  if (method === 'COLOR') { currentColor = Number(args[0]); return; }
+  if (method === 'BGCOLOR') { backgroundColor = Number(args[0]); return; }
+  if (method === 'FILLSTYLE') { fillPattern = Number(args[0]); fillColor = Number(args[1]); return; }
+  if (method === 'LINESTYLE') { lineStyle = Number(args[0]); lineWidth = Number(args[1]); return; }
+  if (method === 'VIEWPORT') {
+    viewport = {
+      left: Number(args[0]), top: Number(args[1]),
+      right: Number(args[2]), bottom: Number(args[3]), clip: Number(args[4])
+    };
+    return;
   }
-  if (method === 'setColor') { currentColor = args[0]; return; }
-  if (method === 'setBackground') { backgroundColor = args[0]; return; }
-  if (method === 'setFill') { fillPattern = args[0]; fillColor = args[1]; return; }
-  if (method === 'setLine') { lineStyle = args[0]; lineWidth = args[1]; return; }
-  if (method === 'setViewport') { viewport = { left: args[0], top: args[1], right: args[2], bottom: args[3], clip: args[4] }; return; }
-  if (method === 'clear') {
+  if (method === 'CLEAR') {
     ctx.save();
     ctx.fillStyle = color(backgroundColor);
-    ctx.fillRect(viewport.left, viewport.top, viewport.right - viewport.left + 1, viewport.bottom - viewport.top + 1);
+    ctx.fillRect(
+      viewport.left, viewport.top,
+      viewport.right - viewport.left + 1,
+      viewport.bottom - viewport.top + 1
+    );
     ctx.restore();
     return;
   }
 
-  inViewport();
+  clipViewport();
   applyStroke();
-  const [x, y] = args;
+  const [x, y] = args.map(Number);
+
   switch (method) {
-    case 'line': {
-      const [x2, y2] = args.slice(2);
+    case 'LINE': {
+      const [x2, y2] = args.slice(2).map(Number);
       const [sx, sy] = canvasPoint(x, y);
       const [ex, ey] = canvasPoint(x2, y2);
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-      break;
-    }
-    case 'rectangle': {
-      const [l, t] = canvasPoint(x, y);
-      ctx.strokeRect(l + 0.5, t + 0.5, args[2] - x, args[3] - y);
-      break;
-    }
-    case 'ellipse': {
-      const [sx, sy] = canvasPoint(x, y);
-      const start = -args[2] * Math.PI / 180;
-      const end = -args[3] * Math.PI / 180;
       ctx.beginPath();
-      ctx.ellipse(sx, sy, Math.abs(args[4]), Math.abs(args[5]), 0, start, end, true);
-      if (args[6]) {
-        const pattern = fillPattern;
-        if (fillShape()) ctx.fill();
-        finishFill(pattern);
-      } else ctx.stroke();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
       break;
     }
-    case 'arc': {
+    case 'RECTANGLE': {
+      const [left, top] = canvasPoint(x, y);
+      ctx.strokeRect(left + 0.5, top + 0.5, Number(args[2]) - x, Number(args[3]) - y);
+      break;
+    }
+    case 'CIRCLE':
+    case 'ELLIPSE':
+    case 'FILLELLIPSE': {
+      const rx = method === 'CIRCLE' ? Number(args[2]) : Number(args[4] ?? args[2]);
+      const ry = method === 'CIRCLE' ? Number(args[2]) : Number(args[5] ?? args[3]);
+      const start = method === 'ELLIPSE' ? -Number(args[2]) * Math.PI / 180 : 0;
+      const end = method === 'ELLIPSE' ? -Number(args[3]) * Math.PI / 180 : Math.PI * 2;
       const [cx, cy] = canvasPoint(x, y);
-      ctx.beginPath(); ctx.arc(cx, cy, args[4], -args[2] * Math.PI / 180, -args[3] * Math.PI / 180, true); ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, start, end, true);
+      if (method === 'FILLELLIPSE') {
+        ctx.fillStyle = color(fillColor);
+        ctx.fill();
+      } else {
+        ctx.stroke();
+      }
       break;
     }
-    case 'pixel': {
+    case 'ARC': {
+      const [cx, cy] = canvasPoint(x, y);
+      const radius = Number(args[4]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, -Number(args[2]) * Math.PI / 180, -Number(args[3]) * Math.PI / 180, true);
+      ctx.stroke();
+      break;
+    }
+    case 'PIXEL': {
       const [px, py] = canvasPoint(x, y);
-      ctx.fillStyle = color(args[2]); ctx.fillRect(px, py, 1, 1);
+      ctx.fillStyle = color(args[2]);
+      ctx.fillRect(px, py, 1, 1);
       break;
     }
-    case 'text': {
+    case 'TEXT': {
       const [tx, ty] = canvasPoint(x, y);
-      ctx.fillStyle = color(currentColor); ctx.font = '15px "Courier New", monospace'; ctx.textBaseline = 'top'; ctx.fillText(args[2], tx, ty);
+      ctx.fillStyle = color(currentColor);
+      ctx.font = '15px "Courier New", monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillText(args.slice(2).join('|'), tx, ty);
       break;
     }
-    case 'bar': {
-      const [l, t] = canvasPoint(x, y);
-      if (fillPattern === 0) break;
-      const pattern = fillPattern;
-      if (fillShape()) ctx.fillRect(l, t, args[2] - x, args[3] - y);
-      finishFill(pattern);
+    case 'BAR': {
+      const [left, top] = canvasPoint(x, y);
+      if (fillPattern !== 0) {
+        ctx.fillStyle = color(fillColor);
+        ctx.fillRect(left, top, Number(args[2]) - x, Number(args[3]) - y);
+      }
       break;
     }
-    case 'pieslice': {
-      const [cx, cy] = canvasPoint(x, y);
-      ctx.beginPath(); ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, Math.abs(args[4]), -args[2] * Math.PI / 180, -args[3] * Math.PI / 180, true);
-      ctx.closePath();
-      const pattern = fillPattern;
-      if (args[6] && fillShape()) ctx.fill(); else ctx.stroke();
-      finishFill(pattern);
-      break;
-    }
-    case 'poly': {
-      const [points, filled] = args;
-      if (!points.length) break;
+    case 'BAR3D': {
+      const [left, top] = canvasPoint(x, y);
+      const right = Number(args[2]);
+      const bottom = Number(args[3]);
+      const depth = Number(args[4]);
+      const [isLeft, isTop] = canvasPoint(left, top);
+      ctx.fillStyle = color(fillColor);
+      ctx.fillRect(isLeft, isTop, right - x, bottom - y);
+      ctx.strokeRect(isLeft + 0.5, isTop + 0.5, right - x, bottom - y);
       ctx.beginPath();
-      const [px, py] = canvasPoint(points[0], points[1]);
-      ctx.moveTo(px, py);
-      for (let i = 2; i < points.length; i += 2) {
-        const [nx, ny] = canvasPoint(points[i], points[i + 1]);
-        ctx.lineTo(nx, ny);
+      ctx.moveTo(isLeft, isTop);
+      ctx.lineTo(isLeft + depth, isTop - depth);
+      ctx.lineTo(isLeft + right - x + depth, isTop - depth);
+      ctx.lineTo(isLeft + right - x, isTop);
+      ctx.moveTo(isLeft + right - x, isTop);
+      ctx.lineTo(isLeft + right - x + depth, isTop - depth);
+      ctx.lineTo(isLeft + right - x + depth, isTop + bottom - y - depth);
+      ctx.lineTo(isLeft + right - x, isTop + bottom - y);
+      ctx.stroke();
+      break;
+    }
+    case 'PIESLICE':
+    case 'SECTOR': {
+      const rx = method === 'PIESLICE' ? Number(args[4]) : Number(args[4]);
+      const ry = method === 'PIESLICE' ? rx : Number(args[5]);
+      const start = -Number(args[2]) * Math.PI / 180;
+      const end = -Number(args[3]) * Math.PI / 180;
+      const [cx, cy] = canvasPoint(x, y);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, start, end, true);
+      ctx.closePath();
+      ctx.fillStyle = color(fillColor);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case 'POLY': {
+      const pointCount = Number(args[0]);
+      const filled = Number(args[1]) === 1;
+      const coordinates = args.slice(2).map(Number);
+      if (!pointCount || coordinates.length < pointCount * 2) break;
+      const [startX, startY] = canvasPoint(coordinates[0], coordinates[1]);
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      for (let i = 2; i < pointCount * 2; i += 2) {
+        const [px, py] = canvasPoint(coordinates[i], coordinates[i + 1]);
+        ctx.lineTo(px, py);
       }
       if (filled) {
         ctx.closePath();
-        const pattern = fillPattern;
-        if (fillShape()) ctx.fill();
-        finishFill(pattern);
-      } else ctx.stroke();
+        ctx.fillStyle = color(fillColor);
+        ctx.fill();
+      }
+      ctx.stroke();
       break;
     }
   }
+
   ctx.restore();
 }
 
-function sendKey(key) {
-  if (!sharedKeys || !waitingForKey) return;
-  const code = key.length === 1 ? key.charCodeAt(0) : key === 'Enter' ? 13 : key === 'Escape' ? 27 : key === 'Backspace' ? 8 : 0;
-  if (!code) return;
-  Atomics.store(sharedKeys, 0, code);
-  Atomics.notify(sharedKeys, 0);
-  waitingForKey = false;
+function markerToAction(marker) {
+  const parts = marker.split('|');
+  if (parts[0] !== '@DOSYAN') return null;
+  const method = parts[1];
+  if (!method) return null;
+  return { method, args: parts.slice(2) };
+}
+
+function enqueueAction(action) {
+  playbackQueue.push(action);
+  void drainPlaybackQueue();
+}
+
+async function drainPlaybackQueue() {
+  if (playbackActive) return;
+  playbackActive = true;
+  let processed = 0;
+
+  while (playbackQueue.length) {
+    const action = playbackQueue.shift();
+    if (action.method === 'GETCH') {
+      waitingForKey = true;
+      keyEntry.hidden = false;
+      keyInput.focus();
+      setStatus('PRESS ANY KEY TO CONTINUE', 'waiting');
+      await new Promise(resolve => { keyResume = resolve; });
+      keyEntry.hidden = true;
+      waitingForKey = false;
+      keyResume = null;
+    } else if (action.method === 'DELAY') {
+      const duration = Math.max(0, Math.min(2000, Number(action.args[0]) || 0));
+      if (duration) await new Promise(resolve => setTimeout(resolve, duration));
+    } else if (action.method === 'CLRCONSOLE') {
+      consoleOutput.textContent = '';
+    } else {
+      draw(action.method, action.args);
+    }
+
+    processed += 1;
+    if (processed % 40 === 0) await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+
+  playbackActive = false;
+  if (!programRunning) {
+    runButton.disabled = false;
+    setStatus('PROGRAM FINISHED');
+  }
+}
+
+function resumePlayback() {
+  if (!waitingForKey || !keyResume) return;
+  keyInput.value = '';
   keyEntry.hidden = true;
-  setStatus('PROGRAM RUNNING', 'running');
-}
-
-function finishRun() {
-  running = false;
   waitingForKey = false;
-  clearTimeout(runTimer);
-  worker?.terminate();
-  worker = null;
-  sharedKeys = null;
-  runButton.disabled = false;
-  stopButton.disabled = true;
-  keyEntry.hidden = true;
+  keyResume();
 }
 
-function stopRun(message = 'PROGRAM STOPPED') {
-  if (!running) return;
-  finishRun();
-  setStatus(message, 'ready');
-  appendConsole(message);
+function consumeOutput(text, isError = false, final = false) {
+  outputBuffer += text;
+  while (true) {
+    const start = outputBuffer.indexOf('\x1e');
+    if (start < 0) {
+      if (final) {
+        appendConsoleText(outputBuffer, isError);
+        outputBuffer = '';
+      } else if (outputBuffer.length > 0) {
+        appendConsoleText(outputBuffer, isError);
+        outputBuffer = '';
+      }
+      break;
+    }
+
+    if (start > 0) {
+      appendConsoleText(outputBuffer.slice(0, start), isError);
+      outputBuffer = outputBuffer.slice(start);
+    }
+
+    const end = outputBuffer.indexOf('\x1f', 1);
+    if (end < 0) {
+      if (final) {
+        appendConsoleText(outputBuffer, isError);
+        outputBuffer = '';
+      }
+      break;
+    }
+
+    const marker = outputBuffer.slice(1, end);
+    const action = markerToAction(marker);
+    if (action) enqueueAction(action);
+    else appendConsoleText(outputBuffer.slice(0, end + 1), isError);
+
+    outputBuffer = outputBuffer.slice(end + 1);
+    if (outputBuffer.startsWith('\n')) outputBuffer = outputBuffer.slice(1);
+  }
 }
 
-function handleWorkerMessage(event) {
-  const data = event.data || {};
-  if (data.type === 'draw') draw(data.method, data.args || []);
-  if (data.type === 'stdout') appendConsole(data.text);
-  if (data.type === 'compiler-log') appendConsole(data.text);
-  if (data.type === 'stderr') appendConsole(data.text, 'error');
-  if (data.type === 'clear-console') consoleOutput.textContent = '';
-  if (data.type === 'status') setStatus(data.text, 'running');
-  if (data.type === 'wait-key') {
-    waitingForKey = true;
-    keyEntry.hidden = false;
-    keyInput.focus();
-    setStatus('WAITING FOR KEY', 'waiting');
-  }
-  if (data.type === 'finished') {
-    appendConsole(`Program finished (exit code ${data.exitCode}).`);
-    finishRun();
-    setStatus('PROGRAM FINISHED', 'ready');
-  }
-  if (data.type === 'error') {
-    appendConsole(data.text, 'error');
-    finishRun();
-    setStatus('COMPILATION / RUNTIME ERROR', 'error');
-  }
+function ensureCompilerWorker() {
+  if (compilerWorker) return;
+  compilerWorker = new Worker(new URL('./compiler.worker.js', import.meta.url), { type: 'module' });
+  compilerWorker.onmessage = event => {
+    const data = event.data || {};
+    if (data.type === 'status') setStatus(data.text, 'running');
+    if (data.type === 'ready') setStatus('C TOOLCHAIN READY', 'ready');
+    if (data.type === 'console') consumeOutput(data.text, data.isError);
+    if (data.type === 'done') {
+      clearTimeout(runTimer);
+      consumeOutput('', false, true);
+      programRunning = false;
+      stopButton.disabled = true;
+      if (data.exitCode !== 0) {
+        setStatus(`PROGRAM EXITED WITH CODE ${data.exitCode}`, 'error');
+      } else if (!playbackActive && playbackQueue.length === 0) {
+        runButton.disabled = false;
+        setStatus('PROGRAM FINISHED');
+      } else {
+        setStatus('PLAYING GRAPHICS OUTPUT', 'running');
+      }
+    }
+    if (data.type === 'error') {
+      clearTimeout(runTimer);
+      appendConsoleText(`${data.message}\n`, true);
+      programRunning = false;
+      runButton.disabled = false;
+      stopButton.disabled = true;
+      setStatus('COMPILER / RUNTIME ERROR', 'error');
+    }
+  };
+  compilerWorker.onerror = event => {
+    clearTimeout(runTimer);
+    appendConsoleText(`${event.message || 'Compiler worker failed.'}\n`, true);
+    programRunning = false;
+    runButton.disabled = false;
+    stopButton.disabled = true;
+    setStatus('WORKER ERROR', 'error');
+    compilerWorker?.terminate();
+    compilerWorker = null;
+  };
 }
 
 function startRun() {
-  if (running) return;
-  if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
-    setStatus('BROWSER ISOLATION NOT ENABLED', 'error');
-    appendConsole('SharedArrayBuffer is unavailable. Open the deployed Dosyan site over HTTPS; the required COOP/COEP headers must be active.', 'error');
-    return;
-  }
+  if (programRunning || playbackActive) return;
+
   saveSource();
   consoleOutput.textContent = '';
+  outputBuffer = '';
+  playbackQueue = [];
   overlay.hidden = true;
-  draw('init', [640, 480]);
-  sharedKeys = new Int32Array(new SharedArrayBuffer(8));
-  worker = new Worker(new URL('./compiler.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = handleWorkerMessage;
-  worker.onerror = error => {
-    appendConsole(error.message || 'Worker failed.', 'error');
-    finishRun();
-    setStatus('WORKER ERROR', 'error');
-  };
-  running = true;
-  waitingForKey = false;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ensureCompilerWorker();
+  programRunning = true;
   runButton.disabled = true;
   stopButton.disabled = false;
-  setStatus('LOADING COMPILER…', 'running');
-  appendConsole('Preparing the browser C compiler…');
-  worker.postMessage({ type: 'run', source: editor.value, keyBuffer: sharedKeys.buffer });
-  runTimer = setTimeout(() => {
-    if (running && !waitingForKey) stopRun('EXECUTION TIME LIMIT REACHED');
-  }, 30000);
+  setStatus('STARTING C TOOLCHAIN…', 'running');
+  appendConsoleText('Preparing compiler and graphics environment…\n');
+
+  compilerWorker.postMessage({ type: 'run', source: editor.value });
+  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 20000);
+}
+
+function stopRun(message = 'PROGRAM STOPPED') {
+  clearTimeout(runTimer);
+  if (!programRunning && !playbackActive && !waitingForKey) return;
+
+  compilerWorker?.terminate();
+  compilerWorker = null;
+  programRunning = false;
+  playbackQueue = [];
+  playbackActive = false;
+  waitingForKey = false;
+  if (keyResume) keyResume();
+  keyResume = null;
+  keyEntry.hidden = true;
+  runButton.disabled = false;
+  stopButton.disabled = true;
+  setStatus(message, 'ready');
+  appendConsoleText(`${message}\n`);
 }
 
 function setTab(tab) {
@@ -306,14 +458,26 @@ function setTab(tab) {
   $('.output-panel').classList.toggle('mobile-hidden', tab === 'code');
 }
 
-editor.value = localStorage.getItem(STORE_KEY) || examples.submarine;
+editor.value = localStorage.getItem(STORE_KEY) || examples.hello;
 updateEditorMeta();
+
 editor.addEventListener('input', () => {
   updateEditorMeta();
   $('#save-state').textContent = 'UNSAVED';
   saveSource();
 });
+
 editor.addEventListener('scroll', () => { lineNumbers.scrollTop = editor.scrollTop; });
+editor.addEventListener('keydown', event => {
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    editor.setRangeText('    ', start, end, 'end');
+    editor.dispatchEvent(new Event('input'));
+  }
+});
+
 $('#example-select').addEventListener('change', event => {
   const next = examples[event.target.value];
   if (!next) return;
@@ -321,6 +485,7 @@ $('#example-select').addEventListener('change', event => {
   updateEditorMeta();
   saveSource();
 });
+
 $('#run-button').addEventListener('click', startRun);
 $('#stop-button').addEventListener('click', () => stopRun());
 $('#clear-screen').addEventListener('click', () => {
@@ -352,24 +517,15 @@ $('#fullscreen-button').addEventListener('click', async () => {
   if (!document.fullscreenElement) await target.requestFullscreen?.();
   else await document.exitFullscreen?.();
 });
-$('#send-key').addEventListener('click', () => {
-  const value = keyInput.value;
-  if (!value) return;
-  sendKey(value);
-  keyInput.value = '';
-});
-$('#enter-key').addEventListener('click', () => sendKey('Enter'));
+$('#send-key').addEventListener('click', resumePlayback);
+$('#enter-key').addEventListener('click', resumePlayback);
 keyInput.addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); sendKey(keyInput.value || 'Enter'); keyInput.value = ''; }
+  if (event.key === 'Enter') { event.preventDefault(); resumePlayback(); }
 });
 document.addEventListener('keydown', event => {
-  const typing = event.target === editor || event.target === keyInput || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement;
-  if (waitingForKey && event.target !== keyInput && !event.ctrlKey && !event.metaKey && event.key !== 'Tab') {
+  if (waitingForKey && event.target !== keyInput) {
     event.preventDefault();
-    sendKey(event.key);
-  } else if (running && !waitingForKey && !typing && !event.ctrlKey && !event.metaKey && event.key !== 'Tab') {
-    const code = event.key.length === 1 ? event.key.charCodeAt(0) : event.key === 'Enter' ? 13 : event.key === 'Escape' ? 27 : 0;
-    if (code && sharedKeys) Atomics.store(sharedKeys, 0, code);
+    resumePlayback();
   }
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault();
@@ -380,4 +536,4 @@ $('#mobile-code').addEventListener('click', () => setTab('code'));
 $('#mobile-output').addEventListener('click', () => setTab('output'));
 
 setTab('code');
-window.addEventListener('beforeunload', () => worker?.terminate());
+window.addEventListener('beforeunload', () => compilerWorker?.terminate());
