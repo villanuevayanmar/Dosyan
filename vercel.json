@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/dosyan-files/dwed/:path*",
+      "destination": "https://raw.githubusercontent.com/DosWorld/dwed/main/:path*"
+    },
+    {
+      "source": "/dosyan-files/small-c/:path*",
+      "destination": "https://raw.githubusercontent.com/ZaneDubya/Small-C/master/:path*"
+    },
+    {
       "source": "/jsdos-runtime/:path*",
       "destination": "https://js-dos.com/v7/build/releases/latest/js-dos/:path*"
     },
@@ -10,6 +18,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/dosyan-files/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
     {
       "source": "/jsdos-runtime/:path*",
       "headers": [
