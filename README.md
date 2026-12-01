@@ -51,28 +51,20 @@ The editor starts with a simple `stdio.h` Hello World program. The examples menu
 
 The C compiler is provided by [tyfkda/xcc](https://github.com/tyfkda/xcc), an MIT-licensed project. See `THIRD_PARTY_NOTICES.md` for its license notice. The public browser distribution is served from [tyfkda.github.io/xcc](https://tyfkda.github.io/xcc/).
 
-## DOSBox prototype
+## DOS coding workspace
 
-Open [the DOSBox prototype](/dosbox.html) to test the browser emulator shell. It uses the js-dos v7 browser runtime and a tiny local `.jsdos` bundle. The bundle contains only DOSBox configuration; it does **not** include DOS, Turbo C, the Turbo C compiler, its headers, libraries, or BGI drivers.
+DOSYAN starts js-dos v7 and builds a small `.jsdos` ZIP in the browser from cached, same-origin downloads. The bundle contains:
 
-The prototype therefore boots to DOSBox's built-in shell and does not compile C programs yet. When an authorized Turbo C installation becomes available, it can be added as a separate user-provided disk image or installation package instead of being committed to this public repository.
-
-The js-dos v7 runtime is loaded from the project's official js-dos CDN. Its runtime assets require an internet connection the first time they load. Browser/mobile behavior still needs testing on a physical Android device.
-
-
-The js-dos v7 runtime is served through the same-origin `/jsdos-runtime/` route to keep browser worker scripts on the Dosyan origin. The DOSBox page is a minimal full-screen emulator workspace; Turbo C still needs to be supplied before it can open the IDE automatically.
-
-
-## Default DOS coding workspace
-
-The site opens the DOSBox workspace directly. It downloads the lightweight DOS editor and C toolchain through same-origin Vercel routes:
-
-- **Editor:** DWED with C syntax highlighting and save/open shortcuts.
+- **Editor:** DWED with C syntax highlighting.
 - **Compiler:** Small-C 2.5, Small-Assembler, and YLink.
-- **Libraries:** Small-C `STDIO.H` and `CLIB.LIB`, plus familiar declarations for string, character, allocation, and file functions.
+- **C library:** Small-C `STDIO.H` and `CLIB.LIB`.
 - **Console helpers:** a small BIOS-based `CONIO.H` for `getch`, `getche`, `kbhit`, and `clrscr`.
-- **Shortcuts:** F2 save, F3 open, F5 help, F8 compile/link, F9 build/run.
+- **Mobile controls:** function keys, including F2, F3, F5, F8 and F9, plus a soft-keyboard toggle.
 
-This is an interim lightweight DOS C workspace, **not Borland Turbo C**. Small-C implements a C subset; its `STDIO.H` is not the complete ISO C library. The included `CONIO.H` is a small DOS BIOS helper, not Borland's original header. Original `graphics.h` and BGI drivers are not included, so BGI graphics programs cannot compile yet.
+DOSBox mounts the bundled files and opens `MAIN.C` in DWED automatically. F2 saves, F3 opens files, F5 shows help, F8 compiles and links, and F9 builds and runs.
 
-The previous browser-based WCC/BGI compatibility workspace remains available at `/bgi-lab.html`. Turbo C installation files are not included.
+The v7 command interface's `persist()` method saves filesystem changes to browser IndexedDB every ten seconds and when the page is hidden. These saves are local to that browser and may be cleared by browser storage management.
+
+This is a lightweight DOS C workspace, **not Borland Turbo C**. Small-C implements a subset of C, and its `STDIO.H` is not the complete ISO C library. The included `CONIO.H` is a small DOS BIOS helper, not Borland's original header. Original `graphics.h` and BGI drivers are not included, so BGI programs cannot compile yet.
+
+The previous browser-based WCC/BGI compatibility workspace remains available at `/bgi-lab.html`.
