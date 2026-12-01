@@ -29,8 +29,7 @@ await Promise.all([
   fetchAsset('code/bin/asm.exe', join(bin, 'ASM.EXE')),
   fetchAsset('code/bin/ylink.exe', join(bin, 'YLINK.EXE')),
   fetchAsset('code/bin/stdio.h', join(dosyan, 'STDIO.H')),
-  fetchAsset('code/smalllib/clib.lib', join(lib, 'CLIB.LIB')),
-  fetchAsset('code/smalllib/asm.lib', join(lib, 'ASM.LIB'))
+  fetchAsset('code/smalllib/clib.lib', join(lib, 'CLIB.LIB'))
 ]);
 
 for (const [source, target] of [
@@ -93,7 +92,7 @@ const compileBatch = [
   'BIN\\ASM MAIN',
   'IF NOT EXIST MAIN.OBJ GOTO FAILED',
   'ECHO AFTER_ASM > STAGE.TXT',
-  'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB,LIB\\ASM.LIB -e=MAIN.EXE -d=LINK.LOG > LINK.OUT 2> LINK.ERR',
+  'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB -e=MAIN.EXE -d=LINK.LOG > LINK.OUT 2> LINK.ERR',
   'IF NOT EXIST MAIN.EXE GOTO FAILED',
   'ECHO AFTER_LINK > STAGE.TXT',
   'MAIN.EXE > RUN.LOG',
