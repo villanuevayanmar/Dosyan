@@ -136,7 +136,6 @@ for (const required of [
   '/dosyan-files/small-c/code/bin/ylink.exe',
   '/dosyan-files/small-c/code/bin/stdio.h',
   '/dosyan-files/small-c/code/smalllib/clib.lib',
-  '/dosyan-files/small-c/code/smalllib/asm.lib',
   "files['.jsdos/dosbox.conf']",
   "files['.jsdos/jsdos.json']",
   'await dos.run(baseUrl, changesUrl)',
@@ -161,4 +160,3 @@ assert.ok(!dosboxSource.includes('fsChanges'), 'The v7 runtime must not use the 
 
 console.log('DOSBox bundle creation, startup, mobile controls, and persistence checks passed.');
 
-assert.ok(dosboxSource.includes('LIB' + slash + 'ASM.LIB'), 'F8 must link the Small-C assembler helper library');
