@@ -56,13 +56,13 @@ npm run build
 
 The main smoke test verifies the existing WCC compatibility lab and DOS workspace setup.
 
-To run the real 16-bit Small-C integration test locally, install DOSBox and Xvfb, then run:
+To run the real 16-bit Small-C integration test locally, install DOSBox, then run:
 
 ```sh
 npm run test:dos
 ```
 
-That test compiles and runs a DOS C program using `stdio.h`, keyboard input, file operations, string functions, and the DOSYAN `conio.h` helper.
+That headless test compiles and runs a DOS C program using `stdio.h`, file operations, memory allocation, string functions, character checks, and the DOSYAN `conio.h` header. Interactive keyboard input such as `scanf()` still needs a separate test in a browser session.
 
 ## Third-party software
 
