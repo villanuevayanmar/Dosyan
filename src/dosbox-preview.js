@@ -1,4 +1,8 @@
 import './dosbox-preview.css';
+import conioHeader from './dos-include/conio.h?raw';
+import stdlibHeader from './dos-include/stdlib.h?raw';
+import stringHeader from './dos-include/string.h?raw';
+import ctypeHeader from './dos-include/ctype.h?raw';
 
 const runtimeBase = '/jsdos-runtime/';
 const playerElement = document.querySelector('#dosbox-player');
@@ -92,71 +96,13 @@ textFiles['DOSYAN/MAIN.C'] = [
   '    return 0;',
   '}'
 ].join(lineBreak);
-textFiles['DOSYAN/CONIO.H'] = [
-  '#ifndef DOSYAN_CONIO_H',
-  '#define DOSYAN_CONIO_H',
-  '',
-  'int getch(void)',
-  '{',
-  '#asm',
-  '    mov ah, 00h',
-  '    int 16h',
-  '    xor ah, ah',
-  '#endasm',
-  '}',
-  '',
-  'int getche(void)',
-  '{',
-  '    int key;',
-  '    key = getch();',
-  '    putchar(key);',
-  '    return key;',
-  '}',
-  '',
-  'int kbhit(void)',
-  '{',
-  '#asm',
-  '    mov ah, 01h',
-  '    int 16h',
-  '    jnz __dosyan_kbhit_yes',
-  '    xor ax, ax',
-  '    jmp __dosyan_kbhit_done',
-  '__dosyan_kbhit_yes:',
-  '    mov ax, 1',
-  '__dosyan_kbhit_done:',
-  '#endasm',
-  '}',
-  '',
-  'void clrscr(void)',
-  '{',
-  '#asm',
-  '    mov ax, 0003h',
-  '    int 10h',
-  '#endasm',
-  '}',
-  '',
-  '#endif'
-].join(lineBreak);
-textFiles['DOSYAN/STDLIB.H'] = [
-  '#ifndef DOSYAN_STDLIB_H',
-  '#define DOSYAN_STDLIB_H',
-  '#include <stdio.h>',
-  '#endif'
-].join(lineBreak);
-textFiles['DOSYAN/STRING.H'] = [
-  '#ifndef DOSYAN_STRING_H',
-  '#define DOSYAN_STRING_H',
-  '#include <stdio.h>',
-  '#endif'
-].join(lineBreak);
-textFiles['DOSYAN/CTYPE.H'] = [
-  '#ifndef DOSYAN_CTYPE_H',
-  '#define DOSYAN_CTYPE_H',
-  '#include <stdio.h>',
-  '#endif'
-].join(lineBreak);
+textFiles['DOSYAN/CONIO.H'] = conioHeader;
+textFiles['DOSYAN/STDLIB.H'] = stdlibHeader;
+textFiles['DOSYAN/STRING.H'] = stringHeader;
+textFiles['DOSYAN/CTYPE.H'] = ctypeHeader;
 textFiles['DOSYAN/COMPILE.BAT'] = [
   '@ECHO OFF',
+  'IF EXIST MAIN.EXE DEL MAIN.EXE',
   'BIN' + slash + 'CC MAIN -a -p',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'BIN' + slash + 'ASM MAIN /p',
