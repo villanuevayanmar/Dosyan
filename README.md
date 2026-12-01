@@ -50,3 +50,11 @@ The editor starts with a simple `stdio.h` Hello World program. The examples menu
 ## Third-party runtime
 
 The C compiler is provided by [tyfkda/xcc](https://github.com/tyfkda/xcc), an MIT-licensed project. See `THIRD_PARTY_NOTICES.md` for its license notice. The public browser distribution is served from [tyfkda.github.io/xcc](https://tyfkda.github.io/xcc/).
+
+## DOSBox prototype
+
+Open [the DOSBox prototype](/dosbox.html) to test the browser emulator shell. It uses the js-dos v7 browser runtime and a tiny local `.jsdos` bundle. The bundle contains only DOSBox configuration; it does **not** include DOS, Turbo C, the Turbo C compiler, its headers, libraries, or BGI drivers.
+
+The prototype therefore boots to DOSBox's built-in shell and does not compile C programs yet. When an authorized Turbo C installation becomes available, it can be added as a separate user-provided disk image or installation package instead of being committed to this public repository.
+
+The js-dos v7 runtime is loaded from the project's official js-dos CDN. Its runtime assets require an internet connection the first time they load. Browser/mobile behavior still needs testing on a physical Android device.

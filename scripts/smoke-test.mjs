@@ -7,6 +7,12 @@ import { readFile } from 'node:fs/promises';
 
 const graphicsHeader = await readFile(new URL('../src/runtime/graphics.h', import.meta.url), 'utf8');
 const conioHeader = await readFile(new URL('../src/runtime/conio.h', import.meta.url), 'utf8');
+const dosBundle = await readFile(new URL('../public/dosyan-shell.jsdos', import.meta.url));
+const dosBundleFiles = unzipSync(new Uint8Array(dosBundle));
+assert.ok(dosBundleFiles['.jsdos/dosbox.conf'], 'DOSBox bundle must contain its required configuration');
+const dosConfig = new TextDecoder().decode(dosBundleFiles['.jsdos/dosbox.conf']);
+assert.ok(dosConfig.includes('[autoexec]'), 'DOSBox bundle must configure automatic startup');
+assert.ok(dosConfig.includes('DOSYAN - BROWSER DOSBOX PROTOTYPE'), 'DOSBox bundle must identify the prototype');
 const url = 'https://tyfkda.github.io/xcc/wccfiles.zip';
 const response = await fetch(url);
 assert.equal(response.ok, true, `toolchain request failed: HTTP ${response.status}`);

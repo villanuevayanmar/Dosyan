@@ -25,3 +25,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## js-dos v7 browser runtime
+
+Project: https://github.com/caiiiycuk/js-dos  
+Documentation: https://js-dos.com/v7/build/docs/  
+Runtime CDN: https://js-dos.com/v7/build/releases/latest/js-dos/  
+License: GPL-2.0
+
+The DOSBox prototype loads the js-dos v7 runtime from the upstream CDN at runtime; the runtime is not vendored in this repository. The upstream project and its license remain the source of truth for the runtime's distribution and use.

@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  background: #080d12;
+  color: #e7edf2;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: #080d12; }
+body { min-height: 100vh; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+.dosyan-page { min-height: 100vh; display: flex; flex-direction: column; }
+.dosyan-header { height: 58px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #263744; }
+.dosyan-brand { display: flex; align-items: center; gap: 10px; color: #eef5f9; text-decoration: none; font: 700 13px "IBM Plex Mono", Consolas, monospace; letter-spacing: .12em; }
+.dosyan-mark { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid #6794ae; color: #9bd0ed; }
+.back-link { color: #91a6b5; font: 10px "IBM Plex Mono", Consolas, monospace; text-decoration: none; letter-spacing: .06em; }
+.back-link:hover { color: #fff; }
+.dosyan-main { width: min(1100px, 100%); margin: 0 auto; padding: 26px 20px 32px; flex: 1; }
+.intro { margin-bottom: 18px; }
+.eyebrow { margin: 0 0 8px; color: #87b9d6; font: 10px "IBM Plex Mono", Consolas, monospace; letter-spacing: .14em; }
+h1 { margin: 0; color: #f3f7fa; font-size: clamp(24px, 5vw, 34px); font-weight: 600; letter-spacing: -.03em; }
+.intro > p:last-child { max-width: 680px; margin: 9px 0 0; color: #9bacb8; font-size: 13px; line-height: 1.6; }
+.emulator-panel { overflow: hidden; border: 1px solid #344956; background: #000; }
+.emulator-heading { min-height: 36px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #263744; background: #101a22; color: #9aafbc; font: 9px "IBM Plex Mono", Consolas, monospace; letter-spacing: .1em; }
+.status { color: #8dc9a9; }
+.status.error { color: #ff9188; }
+#dosbox-player { width: 100%; height: min(68vh, 660px); min-height: 320px; background: #000; position: relative; }
+#dosbox-player > div { max-width: 100%; }
+#dosbox-player canvas { max-width: 100%; }
+.loading-state { min-height: 320px; display: grid; place-items: center; color: #91a6b5; font: 12px "IBM Plex Mono", Consolas, monospace; }
+.input-panel { margin-top: 14px; border: 1px solid #263744; background: #101a22; padding: 12px; }
+.input-panel label { display: block; margin-bottom: 8px; color: #9aafbc; font: 9px "IBM Plex Mono", Consolas, monospace; letter-spacing: .1em; }
+.input-row { display: flex; gap: 8px; }
+.input-row input { flex: 1; min-width: 0; height: 42px; padding: 0 11px; border: 1px solid #405867; outline: none; background: #070c10; color: #eaf2f6; font: 13px "IBM Plex Mono", Consolas, monospace; }
+.input-row input:focus { border-color: #77b5d6; }
+.input-row button, .key-row button { min-height: 40px; border: 1px solid #52718a; background: #1c3445; color: #d7eaf5; font: 10px "IBM Plex Mono", Consolas, monospace; }
+.input-row button { padding: 0 16px; }
+.key-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.key-row button { min-width: 48px; padding: 0 10px; }
+.input-row button:active, .key-row button:active { background: #31546c; }
+.input-help { margin: 9px 0 0; color: #718795; font-size: 11px; }
+.installation-note { margin: 14px 0 0; color: #8498a5; font-size: 12px; line-height: 1.6; }
+.installation-note strong { color: #e6c37a; }
+.installation-note code { color: #b9d8ea; }
+.dosyan-footer { padding: 14px 22px; display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #263744; color: #617581; font: 8px "IBM Plex Mono", Consolas, monospace; letter-spacing: .08em; }
+@media (max-width: 600px) {
+  .dosyan-header { height: 52px; padding: 0 12px; }
+  .dosyan-main { padding: 20px 10px 24px; }
+  #dosbox-player { height: 62svh; min-height: 300px; }
+  .dosyan-footer { padding: 12px; font-size: 7px; flex-wrap: wrap; }
+  .back-link { font-size: 9px; }
+}
