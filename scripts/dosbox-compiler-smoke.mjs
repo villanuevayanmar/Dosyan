@@ -85,7 +85,7 @@ const source = [
 const compileBatch = [
   '@ECHO OFF',
   'ECHO BEFORE_CC > STAGE.TXT',
-  'BIN\\CC MAIN 2> MAIN.ASM',
+  'BIN\\CC MAIN -W',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'IF NOT EXIST MAIN.ASM GOTO FAILED',
   'ECHO AFTER_CC > STAGE.TXT',
