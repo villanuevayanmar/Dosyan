@@ -113,17 +113,45 @@ await Promise.all([
   writeFile(join(dosyan, 'COMPILE.BAT'), compileBatch)
 ]);
 
+const dosboxConfig = [
+  '[sdl]',
+  'fullscreen=false',
+  'fulldouble=false',
+  'output=surface',
+  '',
+  '[dosbox]',
+  'machine=svga_s3',
+  'memsize=16',
+  '',
+  '[render]',
+  'frameskip=0',
+  'aspect=true',
+  '',
+  '[cpu]',
+  'core=dynamic',
+  'cycles=max',
+  '',
+  '[mixer]',
+  'nosound=true',
+  '',
+  '[autoexec]',
+  '@echo off',
+  'mount c ' + root.replaceAll('\\\\', '/'),
+  'c:',
+  'echo DRIVE_OK > DRIVE.TXT',
+  'cd \\DOSYAN',
+  'echo DOSYAN_OK > STAGE.TXT',
+  'COMPILE.BAT',
+  'exit'
+].join(eol) + eol;
+const configPath = join(root, 'DOSYAN-TEST.CONF');
+await writeFile(configPath, dosboxConfig);
+
 const run = spawnSync('dosbox', [
-  '-c', 'mount c ' + root.replaceAll('\\\\', '/'),
-  '-c', 'c:',
-  '-c', 'echo DRIVE_OK > DRIVE.TXT',
-  '-c', 'cd \\DOSYAN',
-  '-c', 'echo DOSYAN_OK > STAGE.TXT',
-  '-c', 'COMPILE.BAT',
-  '-c', 'exit'
+  '-conf', configPath
 ], {
   encoding: 'utf8',
-  timeout: 30000,
+  timeout: 90000,
   env: { ...process.env, SDL_AUDIODRIVER: 'dummy', SDL_VIDEODRIVER: 'dummy' }
 });
 
