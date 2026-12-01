@@ -117,7 +117,9 @@ const run = spawnSync('xvfb-run', [
   'dosbox',
   '-c', 'mount c ' + root.replaceAll('\\\\', '/'),
   '-c', 'c:',
+  '-c', 'echo DRIVE_OK > DRIVE.TXT',
   '-c', 'cd \\DOSYAN',
+  '-c', 'echo DOSYAN_OK > STAGE.TXT',
   '-c', 'COMPILE.BAT',
   '-c', 'exit'
 ], {
@@ -127,13 +129,17 @@ const run = spawnSync('xvfb-run', [
 });
 
 if (run.error) {
-  const diagnosticFiles = ['STAGE.TXT', 'DONE.TXT', 'CC.LOG', 'ASM.LOG', 'LINK.LOG', 'RUN.LOG', 'MAIN.EXE', 'MAIN.OBJ', 'MAIN.ASM'];
-  const diagnostic = await Promise.all(diagnosticFiles.map(async name => {
-    const data = await readFile(join(dosyan, name)).catch(() => null);
-    if (!data) return name + ': MISSING';
-    return name + ': ' + (name.endsWith('.EXE') || name.endsWith('.OBJ') ? data.length + ' bytes' : data.toString('utf8'));
+  const diagnosticFiles = [
+    ['root', 'DRIVE.TXT'], ['DOSYAN', 'STAGE.TXT'], ['DOSYAN', 'DONE.TXT'],
+    ['DOSYAN', 'CC.LOG'], ['DOSYAN', 'ASM.LOG'], ['DOSYAN', 'LINK.LOG'],
+    ['DOSYAN', 'RUN.LOG'], ['DOSYAN', 'MAIN.EXE'], ['DOSYAN', 'MAIN.OBJ'], ['DOSYAN', 'MAIN.ASM']
+  ];
+  const diagnostic = await Promise.all(diagnosticFiles.map(async ([folder, name]) => {
+    const data = await readFile(join(folder === 'root' ? root : dosyan, name)).catch(() => null);
+    if (!data) return folder + '/' + name + ': MISSING';
+    return folder + '/' + name + ': ' + (name.endsWith('.EXE') || name.endsWith('.OBJ') ? data.length + ' bytes' : data.toString('utf8'));
   }));
-  throw new Error('DOSBox smoke test failed: ' + run.error.message + '\\n' + diagnostic.join('\\n'));
+  throw new Error('DOSBox smoke test failed: ' + run.error.message + '\\n' + diagnostic.join('\\n') + '\\nstdout: ' + (run.stdout || '') + '\\nstderr: ' + (run.stderr || ''));
 }
 if (run.status !== 0) {
   throw new Error('DOSBox exited with status ' + run.status + '\\n' + (run.stderr || '') + '\\n' + (run.stdout || ''));
