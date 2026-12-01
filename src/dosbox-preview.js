@@ -268,7 +268,9 @@ async function loadDosFiles() {
   }));
 
   const files = Object.fromEntries(binary);
-  for (const [path, contents] of Object.entries(textFiles)) files[path] = encoder.encode(contents.replace(/\\r?\\n/g, lineBreak));
+  for (const [path, contents] of Object.entries(textFiles)) files[path] = encoder.encode(contents.replace(/\r?\n/g, lineBreak));
+  const stdioHeader = new TextDecoder().decode(files['DOSYAN/STDIO.H']);
+  files['DOSYAN/STDIO.H'] = encoder.encode(stdioHeader.replace(/\r?\n/g, lineBreak));
   files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConf);
   files['.jsdos/jsdos.json'] = encoder.encode(JSON.stringify(jsdosConfig));
 
