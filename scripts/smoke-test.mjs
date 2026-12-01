@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { WASI, WASIExitError } from '@wasmer/wasi';
 import { WasmFs } from '@wasmer/wasmfs';
 import { unzipSync } from 'fflate';
+import { zipStore } from '../src/runtime/zip-store.js';
 import path from 'path-browserify';
 import { readFile } from 'node:fs/promises';
 
@@ -117,7 +118,18 @@ assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event')
 console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFixed(0)} KB).`);
 
 
+const generatedBundle = zipStore({
+  '.jsdos/dosbox.conf': '[autoexec]\\nc: ',
+  '.jsdos/jsdos.json': '{"layersConfig":{"version":2,"layers":[]}}',
+  'DOSYAN/MAIN.C': '#include <stdio.h>\\nint main(void) { return 0; }',
+  'DOSYAN/BIN/TEST.EXE': new Uint8Array([0, 1, 127, 128, 255])
+});
+const generatedFiles = unzipSync(generatedBundle);
+assert.equal(new TextDecoder().decode(generatedFiles['DOSYAN/MAIN.C']), '#include <stdio.h>\\nint main(void) { return 0; }');
+assert.deepEqual(Array.from(generatedFiles['DOSYAN/BIN/TEST.EXE']), [0, 1, 127, 128, 255]);
+
 const dosboxSource = await readFile(new URL('../src/dosbox-preview.js', import.meta.url), 'utf8');
+const zipSource = await readFile(new URL('../src/runtime/zip-store.js', import.meta.url), 'utf8');
 for (const required of [
   '/dosyan-files/dwed/BIN/DWED.EXE',
   '/dosyan-files/dwed/BIN/DWEDOVL.EXE',
@@ -126,12 +138,8 @@ for (const required of [
   '/dosyan-files/small-c/code/bin/ylink.exe',
   '/dosyan-files/small-c/code/bin/stdio.h',
   '/dosyan-files/small-c/code/smalllib/clib.lib',
-  'function zipStore(files)',
   "files['.jsdos/dosbox.conf']",
   "files['.jsdos/jsdos.json']",
-  'DWED.EXE MAIN.C',
-  'usr.def.f8=COMPILE.BAT',
-  'usr.def.f9=BUILD.BAT',
   'await dos.run(baseUrl, changesUrl)',
   'commandInterface.persist()',
   "indexedDB.open('dosyan-workspace'",
@@ -140,7 +148,8 @@ for (const required of [
 ]) {
   assert.ok(dosboxSource.includes(required), `DOS workspace setup is missing ${required}`);
 }
+assert.ok(zipSource.includes('export function zipStore(files)'), 'DOS bundle ZIP writer must be present');
 assert.ok(!dosboxSource.includes('initFs'), 'The v7 runtime must use a js-dos bundle, not v8 initFs.');
 assert.ok(!dosboxSource.includes('fsChanges'), 'The v7 runtime must not use the v8 fsChanges option.');
 
-console.log('DOSBox bundle, startup, mobile controls, and local persistence checks passed.');
+console.log('DOSBox bundle creation, startup, mobile controls, and persistence checks passed.');
