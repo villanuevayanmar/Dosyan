@@ -72,7 +72,7 @@ const source = [
   '    printf("%s\\n", actual);',
   '    return 0;',
   '}'
-].join('\\n') + '\\n';
+].join('\n') + '\n';
 
 const compileBatch = [
   '@ECHO OFF',
@@ -91,11 +91,11 @@ const compileBatch = [
   '',
   ':END',
   'EXIT'
-].join('\\n') + '\\n';
+].join('\n') + '\\n';
 
 await Promise.all([
   writeFile(join(dosyan, 'MAIN.C'), source),
-  writeFile(join(dosyan, 'INPUT.TXT'), '42\\r\\n'),
+  writeFile(join(dosyan, 'INPUT.TXT'), '42\r\n'),
   writeFile(join(dosyan, 'COMPILE.BAT'), compileBatch)
 ]);
 
