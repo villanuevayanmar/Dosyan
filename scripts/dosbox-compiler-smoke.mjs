@@ -56,7 +56,8 @@ const source = [
   '    char actual[32];',
   '    char *allocated;',
   '',
-  '',
+  '    clrscr();',
+  '    if (kbhit()) return 9;',
   '    if (atoi("42") != 42) return 5;',
   "    if (!isdigit('4')) return 6;",
   '    allocated = malloc(32);',
@@ -76,7 +77,7 @@ const source = [
   '    fclose(file);',
   '    if (strcmp(actual, expected) != 0) return 4;',
   '',
-  '    printf("INPUT_OK\\n");',
+  '    printf("PROGRAM_OK\\n");',
   '    printf("%s\\n", actual);',
   '    return 0;',
   '}'
@@ -180,8 +181,8 @@ const linkerLog = await readFile(join(dosyan, 'LINK.LOG'), 'utf8').catch(() => '
 const fileContent = await readFile(join(dosyan, 'CHECK.TXT'), 'utf8').catch(() => '');
 
 assert.ok(done.includes('COMPILE_OK'), 'Small-C compile/link/run sequence failed.\\n' + compilerLog + '\\n' + assemblerLog + '\\n' + linkerLog);
-assert.ok(output.includes('INPUT_OK'), 'scanf did not read redirected input. Output: ' + output);
+assert.ok(output.includes('PROGRAM_OK'), 'The DOS program did not produce its success marker. Output: ' + output);
 assert.ok(output.includes('DOSYAN_FILE_OK'), 'stdio/string functions did not round-trip the file. Output: ' + output);
 assert.equal(fileContent, 'DOSYAN_FILE_OK', 'File output did not match expected content.');
 
-console.log('DOSBox compiler smoke passed: printf, atoi, isdigit, malloc/free, string functions, and file I/O. Keyboard input will be tested separately.');
+console.log('DOSBox compiler smoke passed: stdio, file I/O, memory allocation, string/character functions, and conio clrscr/kbhit. Interactive getch/scanf input is not covered by this headless test.');
