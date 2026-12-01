@@ -26,7 +26,7 @@ export default defineConfig({
       '/jsdos-runtime': {
         target: 'https://js-dos.com/v7/build/releases/latest/js-dos',
         changeOrigin: true,
-        rewrite: path => path.replace(/^\\/jsdos-runtime/, '')
+        rewrite: path => path.slice('/jsdos-runtime'.length)
       }
     }
   }
