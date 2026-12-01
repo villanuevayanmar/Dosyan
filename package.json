@@ -1,5 +1,5 @@
 {
-  "name": "dosyan-bgi-lab",
+  "name": "dosyan",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/smoke-test.mjs"
+    "test": "node scripts/smoke-test.mjs",
+    "test:dos": "node scripts/dosbox-compiler-smoke.mjs"
   },
   "dependencies": {
     "@wasmer/wasi": "0.12.0",
