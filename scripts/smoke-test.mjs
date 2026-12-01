@@ -151,6 +151,7 @@ assert.ok(dosboxSource.includes("import conioHeader from './dos-include/conio.h?
 assert.ok(dosboxSource.includes("import stdlibHeader from './dos-include/stdlib.h?raw'"), 'Runtime must bundle the tested stdlib.h source');
 assert.ok(dosboxSource.includes("import stringHeader from './dos-include/string.h?raw'"), 'Runtime must bundle the tested string.h source');
 assert.ok(dosboxSource.includes("import ctypeHeader from './dos-include/ctype.h?raw'"), 'Runtime must bundle the tested ctype.h source');
+assert.ok(dosboxSource.includes("'BIN' + slash + 'CC MAIN -W'"), 'F8 must use the same warning-safe Small-C compiler invocation as DOSBox CI');
 assert.ok(conioWrapper.includes('#include <stdio.h>'), 'Small-C conio wrappers rely on the bundled stdio declarations');
 assert.ok(stringWrapper.includes('#include <stdio.h>'), 'Small-C string declarations must be available through stdio.h');
 assert.ok(ctypeWrapper.includes('#include <stdio.h>'), 'Small-C character declarations must be available through stdio.h');
