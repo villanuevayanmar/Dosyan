@@ -44,6 +44,8 @@ for (const [source, target] of [
 const source = [
   '#include <stdio.h>',
   '#include <string.h>',
+  '#include <stdlib.h>',
+  '#include <ctype.h>',
   '#include <conio.h>',
   '',
   'int main(void)',
@@ -52,11 +54,19 @@ const source = [
   '    int file;',
   '    char expected[32];',
   '    char actual[32];',
+  '    char *allocated;',
   '',
   '    scanf("%d", &number);',
   '    if (number != 42) return 1;',
   '',
+  '    if (atoi("42") != 42) return 5;',
+  "    if (!isdigit('4')) return 6;",
+  '    allocated = malloc(32);',
+  '    if (allocated == 0) return 7;',
   '    strcpy(expected, "DOSYAN_FILE_OK");',
+  '    strcpy(allocated, expected);',
+  '    if (strcmp(allocated, expected) != 0) return 8;',
+  '    free(allocated);',
   '    file = fopen("CHECK.TXT", "w");',
   '    if (file == 0) return 2;',
   '    fprintf(file, "%s", expected);',
@@ -96,8 +106,7 @@ const compileBatch = [
   'ECHO BUILD_FAILED > DONE.TXT',
   'ECHO FAILED > STAGE.TXT',
   '',
-  ':END',
-  'EXIT'
+  ':END'
 ].join('\\n') + '\\n';
 
 await Promise.all([
