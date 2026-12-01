@@ -228,6 +228,12 @@ function startDosBox(initFs) {
   window.Dos(player, {
     dosboxConf,
     initFs,
+    autoStart: true,
+    autoSave: true,
+    fsChanges: { local: true },
+    renderAspect: 'Fit',
+    theme: 'dark',
+    style: 'hidden',
     noSocialLinks: true,
     jsdosConf: {
       layersConfig: {
@@ -239,7 +245,8 @@ function startDosBox(initFs) {
             { row: 0, column: 0, symbol: 'F2', type: 'Key', mapTo: [291] },
             { row: 0, column: 1, symbol: 'F5', type: 'Key', mapTo: [294] },
             { row: 0, column: 2, symbol: 'F8', type: 'Key', mapTo: [297] },
-            { row: 0, column: 3, symbol: 'F9', type: 'Key', mapTo: [298] }
+            { row: 0, column: 3, symbol: 'F9', type: 'Key', mapTo: [298] },
+            { row: 0, column: 4, symbol: 'KEYBOARD', type: 'Keyboard' }
           ]
         }]
       }
