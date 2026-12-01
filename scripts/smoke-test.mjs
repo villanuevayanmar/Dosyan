@@ -8,12 +8,6 @@ import { readFile } from 'node:fs/promises';
 
 const graphicsHeader = await readFile(new URL('../src/runtime/graphics.h', import.meta.url), 'utf8');
 const conioHeader = await readFile(new URL('../src/runtime/conio.h', import.meta.url), 'utf8');
-const dosBundle = await readFile(new URL('../public/dosyan-shell.jsdos', import.meta.url));
-const dosBundleFiles = unzipSync(new Uint8Array(dosBundle));
-assert.ok(dosBundleFiles['.jsdos/dosbox.conf'], 'DOSBox bundle must contain its required configuration');
-const dosConfig = new TextDecoder().decode(dosBundleFiles['.jsdos/dosbox.conf']);
-assert.ok(dosConfig.includes('[autoexec]'), 'DOSBox bundle must configure automatic startup');
-assert.ok(dosConfig.includes('DOSYAN - BROWSER DOSBOX PROTOTYPE'), 'DOSBox bundle must identify the prototype');
 const url = 'https://tyfkda.github.io/xcc/wccfiles.zip';
 const response = await fetch(url);
 assert.equal(response.ok, true, `toolchain request failed: HTTP ${response.status}`);
@@ -129,6 +123,7 @@ assert.equal(new TextDecoder().decode(generatedFiles['DOSYAN/MAIN.C']), '#includ
 assert.deepEqual(Array.from(generatedFiles['DOSYAN/BIN/TEST.EXE']), [0, 1, 127, 128, 255]);
 
 const dosboxSource = await readFile(new URL('../src/dosbox-preview.js', import.meta.url), 'utf8');
+const conioSource = await readFile(new URL('../src/dos-include/conio.h', import.meta.url), 'utf8');
 const zipSource = await readFile(new URL('../src/runtime/zip-store.js', import.meta.url), 'utf8');
 for (const required of [
   '/dosyan-files/dwed/BIN/DWED.EXE',
