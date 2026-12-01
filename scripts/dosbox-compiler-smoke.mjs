@@ -85,7 +85,7 @@ const source = [
 const compileBatch = [
   '@ECHO OFF',
   'ECHO BEFORE_CC > STAGE.TXT',
-  'BIN\\CC MAIN 2> CCERR.LOG',
+  'BIN\\CC MAIN 2> MAIN.ASM',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'IF NOT EXIST MAIN.ASM GOTO FAILED',
   'ECHO AFTER_CC > STAGE.TXT',
@@ -130,7 +130,7 @@ const run = spawnSync('dosbox', [
 if (run.error) {
   const diagnosticFiles = [
     ['root', 'DRIVE.TXT'], ['DOSYAN', 'STAGE.TXT'], ['DOSYAN', 'DONE.TXT'],
-    ['DOSYAN', 'CCERR.LOG'], ['DOSYAN', 'ASM.LOG'], ['DOSYAN', 'LINK.LOG'],
+    ['DOSYAN', 'MAIN.ASM'], ['DOSYAN', 'ASM.LOG'], ['DOSYAN', 'LINK.LOG'],
     ['DOSYAN', 'RUN.LOG'], ['DOSYAN', 'MAIN.EXE'], ['DOSYAN', 'MAIN.OBJ'], ['DOSYAN', 'MAIN.ASM']
   ];
   const diagnostic = await Promise.all(diagnosticFiles.map(async ([folder, name]) => {
