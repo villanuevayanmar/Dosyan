@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101923" />
+    <meta name="description" content="Legacy BGI compatibility workspace for DOSYAN." />
+    <title>DOSYAN — Legacy BGI Lab</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Dosyan home">
+          <span class="brand-mark">D</span>
+          <span class="brand-name">DOSYAN</span>
+          <span class="brand-divider"></span>
+          <span class="brand-mode">BGI LAB</span>
+        </a>
+        <div class="top-meta"><span class="led"></span><span>LOCAL WORKSPACE</span><span class="version">C / BGI</span></div>
+      </header>
+      <nav class="dos-menu" aria-label="Classic Turbo C menu">
+        <span>File</span><span>Edit</span><span>Search</span><span>Run</span><span>Compile</span><span>Options</span><span>Debug</span><span>Project</span><span>Help</span>
+      </nav>
+
+      <nav class="mobile-tabs" aria-label="Workspace panels">
+        <button type="button" class="mobile-tab active" id="mobile-code" data-tab="code">C SOURCE</button>
+        <button type="button" class="mobile-tab" id="mobile-output" data-tab="output">GRAPHICS / OUTPUT</button>
+      </nav>
+
+      <main class="workspace">
+        <section class="editor-panel panel">
+          <div class="panel-heading">
+            <div class="panel-title"><span class="file-icon">C</span><span>MAIN.C</span><span class="file-state" id="save-state">SAVED LOCALLY</span></div>
+            <div class="editor-actions">
+              <label class="icon-button import-button" title="Open a .c file">
+                <span aria-hidden="true">↑</span><span class="button-label">OPEN</span>
+                <input id="file-input" type="file" accept=".c,.h,.txt,text/plain" hidden />
+              </label>
+              <button class="icon-button" id="download-button" type="button" title="Download source as main.c"><span aria-hidden="true">↓</span><span class="button-label">SAVE</span></button>
+            </div>
+          </div>
+          <div class="editor-toolbar">
+            <label for="example-select">EXAMPLES</label>
+            <select id="example-select">
+              <option value="hello">Hello World</option>
+              <option value="shapes">Basic shapes</option>
+              <option value="animation">Moving circle</option>
+            </select>
+            <span class="editor-hint">C89 COMPATIBILITY</span>
+          </div>
+          <div class="code-wrap">
+            <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
+            <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="C source editor"></textarea>
+          </div>
+          <div class="editor-footer"><span>UTF-8</span><span>SPACES: 4</span><span id="line-count">1 LINES</span></div>
+        </section>
+
+        <section class="output-panel panel">
+          <div class="panel-heading output-heading">
+            <div class="panel-title"><span class="screen-icon">▣</span><span>GRAPHICS OUTPUT</span></div>
+            <div class="screen-size">640 × 480 VGA</div>
+          </div>
+          <div class="output-screen" id="output-screen">
+            <canvas id="graphics-canvas" width="640" height="480" aria-label="BGI graphics output"></canvas>
+            <div class="screen-overlay" id="screen-overlay">
+              <div class="boot-mark">D</div>
+              <div class="boot-title">DOSYAN GRAPHICS</div>
+              <div class="boot-subtitle">Write C. Draw something.</div>
+              <div class="boot-keys">PRESS RUN TO START</div>
+            </div>
+          </div>
+          <div class="screen-toolbar">
+            <div class="status-message" id="run-status"><span class="status-dot"></span><span>READY</span></div>
+            <div class="screen-actions"><button type="button" class="small-button" id="clear-screen">CLEAR SCREEN</button><button type="button" class="small-button" id="fullscreen-button">FULLSCREEN</button></div>
+          </div>
+          <div class="console-area">
+            <div class="console-heading"><span>PROGRAM OUTPUT</span><button type="button" id="clear-console">CLEAR</button></div>
+            <pre id="console-output" aria-live="polite">Dosyan C/BGI lab ready.
+First-run compiler setup downloads a small browser toolchain.</pre>
+            <div class="key-entry" id="key-entry" hidden>
+              <span>PROGRAM WAITING FOR A KEY</span>
+              <input id="key-input" type="text" maxlength="1" placeholder="Type key" aria-label="Key to send to program" />
+              <button type="button" id="send-key">SEND</button>
+              <button type="button" id="enter-key">ENTER</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div class="runbar">
+        <div class="runbar-left"><span class="compiler-chip">C</span><span>WCC C COMPILER</span><span class="runbar-separator">/</span><span>BGI COMPATIBILITY LAYER</span></div>
+        <div class="runbar-actions"><button type="button" class="stop-button" id="stop-button" disabled>STOP</button><button type="button" class="run-button" id="run-button"><span>▶</span> RUN PROGRAM <kbd>CTRL ↵</kbd></button></div>
+      </div>
+
+      <section class="reference panel">
+        <div class="reference-header"><span>QUICK REFERENCE</span><span>BGI COMMANDS</span></div>
+        <div class="reference-grid">
+          <div><code>circle(x, y, radius)</code><span>Draw a circle</span></div>
+          <div><code>line(x1, y1, x2, y2)</code><span>Draw a line</span></div>
+          <div><code>rectangle(l, t, r, b)</code><span>Draw a rectangle</span></div>
+          <div><code>ellipse(x, y, s, e, rx, ry)</code><span>Draw an ellipse</span></div>
+          <div><code>setcolor(color)</code><span>Set drawing color</span></div>
+          <div><code>outtextxy(x, y, text)</code><span>Draw text</span></div>
+        </div>
+        <p class="reference-note">This lab implements a practical subset of BGI-style functions. It is not a full Turbo C or DOSBox emulator; check the supported list in the README.</p>
+      </section>
+
+      <footer class="footer"><span>DOSYAN · BUILT FOR C GRAPHICS PRACTICE</span><span>YOUR CODE RUNS IN THIS BROWSER</span><a href="/dosbox.html">DOSBOX PROTOTYPE</a></footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
