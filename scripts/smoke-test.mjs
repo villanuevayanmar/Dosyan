@@ -126,21 +126,21 @@ for (const required of [
   '/dosyan-files/small-c/code/bin/ylink.exe',
   '/dosyan-files/small-c/code/bin/stdio.h',
   '/dosyan-files/small-c/code/smalllib/clib.lib',
+  'function zipStore(files)',
+  "files['.jsdos/dosbox.conf']",
+  "files['.jsdos/jsdos.json']",
   'DWED.EXE MAIN.C',
   'usr.def.f8=COMPILE.BAT',
   'usr.def.f9=BUILD.BAT',
-  'initFs',
-  'layersConfig'
+  'await dos.run(baseUrl, changesUrl)',
+  'commandInterface.persist()',
+  "indexedDB.open('dosyan-workspace'",
+  "symbol: 'F3'",
+  "type: 'Keyboard'"
 ]) {
   assert.ok(dosboxSource.includes(required), `DOS workspace setup is missing ${required}`);
 }
+assert.ok(!dosboxSource.includes('initFs'), 'The v7 runtime must use a js-dos bundle, not v8 initFs.');
+assert.ok(!dosboxSource.includes('fsChanges'), 'The v7 runtime must not use the v8 fsChanges option.');
 
-
-for (const required of [
-  'autoStart: true',
-  'autoSave: true',
-  'fsChanges: { local: true }',
-  "type: 'Keyboard'"
-]) {
-  assert.ok(dosboxSource.includes(required), `DOS player setup is missing ${required}`);
-}
+console.log('DOSBox bundle, startup, mobile controls, and local persistence checks passed.');
