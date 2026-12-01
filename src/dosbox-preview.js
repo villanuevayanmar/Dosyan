@@ -104,7 +104,7 @@ textFiles['DOSYAN/CTYPE.H'] = ctypeHeader;
 textFiles['DOSYAN/COMPILE.BAT'] = [
   '@ECHO OFF',
   'IF EXIST MAIN.EXE DEL MAIN.EXE',
-  'BIN' + slash + 'CC MAIN > MAIN.ASM',
+  'BIN' + slash + 'CC MAIN 2> MAIN.ASM',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'IF NOT EXIST MAIN.ASM GOTO FAILED',
   'BIN' + slash + 'ASM MAIN',
