@@ -55,11 +55,20 @@ async function runWasi(filePath, args) {
   const wasi = new WASI({
     args,
     env: environment,
-    bindings: { ...WASI.defaultBindings, fs, path },
-    preopens: { '/': '/', '.': environment.PWD }
+    bindings: {
+      ...WASI.defaultBindings,
+      fs,
+      path
+    },
+    preopens: {
+      '/': '/',
+      '.': environment.PWD
+    }
   });
   const binary = fs.readFileSync(filePath);
-  const { instance } = await WebAssembly.instantiate(binary, wasi.wasiImport);
+  const { instance } = await WebAssembly.instantiate(binary, {
+    wasi_snapshot_preview1: wasi.wasiImport
+  });
   if (instance.exports.memory) wasi.setMemory(instance.exports.memory);
   try {
     await wasi.start(instance);
