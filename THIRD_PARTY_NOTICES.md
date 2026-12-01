@@ -34,3 +34,16 @@ Runtime CDN: https://js-dos.com/v7/build/releases/latest/js-dos/
 License: GPL-2.0
 
 The DOSBox prototype loads the js-dos v7 runtime from the upstream CDN at runtime; the runtime is not vendored in this repository. The upstream project and its license remain the source of truth for the runtime's distribution and use.
+
+
+## DWED DOS text editor
+
+Project: https://github.com/DosWorld/dwed  
+Copyright (c) 2020 DosWorld  
+License: MIT. The DWED executable, overlay, help file, and upstream license notice are fetched at runtime through same-origin routes.
+
+## Small-C and YLink DOS toolchain
+
+Project: https://github.com/ZaneDubya/Small-C  
+Compiler and runtime authors: Ron Cain and James E. Hendrix; YLink by Zane Wagner.  
+The upstream `license.txt` grants royalty-free use of the compiler and runtime libraries and YLink, subject to retaining original copyright notices and crediting prior authors. The notice is supplied in the DOSYAN virtual C drive.
