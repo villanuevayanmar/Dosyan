@@ -103,10 +103,13 @@ textFiles['DOSYAN/STRING.H'] = stringHeader;
 textFiles['DOSYAN/CTYPE.H'] = ctypeHeader;
 textFiles['DOSYAN/COMPILE.BAT'] = [
   '@ECHO OFF',
-  'BIN' + slash + 'CC MAIN -a -p',
+  'IF EXIST MAIN.EXE DEL MAIN.EXE',
+  'BIN' + slash + 'CC MAIN > MAIN.ASM',
   'IF ERRORLEVEL 1 GOTO FAILED',
-  'BIN' + slash + 'ASM MAIN /p',
+  'IF NOT EXIST MAIN.ASM GOTO FAILED',
+  'BIN' + slash + 'ASM MAIN',
   'IF ERRORLEVEL 1 GOTO FAILED',
+  'IF NOT EXIST MAIN.OBJ GOTO FAILED',
   'BIN' + slash + 'YLINK MAIN.OBJ,LIB' + slash + 'CLIB.LIB -e=MAIN.EXE',
   'IF ERRORLEVEL 1 GOTO FAILED',
   'ECHO BUILD SUCCESSFUL.',
