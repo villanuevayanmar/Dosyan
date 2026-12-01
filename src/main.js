@@ -430,7 +430,7 @@ function startRun() {
   appendConsoleText('Preparing compiler and graphics environment…\n');
 
   compilerWorker.postMessage({ type: 'run', source: editor.value });
-  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 20000);
+  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 60000);
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
