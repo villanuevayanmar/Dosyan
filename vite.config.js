@@ -13,7 +13,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
-        dosbox: resolve(root, 'dosbox.html')
+        dosbox: resolve(root, 'dosbox.html'),
+        bgiLab: resolve(root, 'bgi-lab.html')
       }
     }
   },
