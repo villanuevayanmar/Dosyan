@@ -133,7 +133,7 @@ async function runProgram(source) {
   await setup();
   post('status', { text: 'COMPILING C SOURCE…' });
 
-  const injectedSource = `#include <graphics.h>\n#include <conio.h>\n${source}`;
+  const injectedSource = `#include <graphics.h>\n${source}`;
   fs.writeFileSync(`${HOME}/main.c`, injectedSource);
 
   const compileCode = await runWasi('/usr/bin/cc', [
