@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const root = await mkdtemp(join(tmpdir(), 'dosyan-compiler-'));
+const dosyan = join(root, 'DOSYAN');
+const bin = join(dosyan, 'BIN');
+const lib = join(dosyan, 'LIB');
+
+await Promise.all([
+  mkdir(bin, { recursive: true }),
+  mkdir(lib, { recursive: true })
+]);
+
+async function fetchAsset(path, destination) {
+  const url = 'https://raw.githubusercontent.com/ZaneDubya/Small-C/master/' + path;
+  const response = await fetch(url);
+  assert.equal(response.ok, true, 'Could not download ' + path + ': HTTP ' + response.status);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  assert.ok(bytes.length > 100, 'Downloaded asset is unexpectedly small: ' + path);
+  await writeFile(destination, bytes);
+}
+
+await Promise.all([
+  fetchAsset('code/bin/cc.exe', join(bin, 'CC.EXE')),
+  fetchAsset('code/bin/asm.exe', join(bin, 'ASM.EXE')),
+  fetchAsset('code/bin/ylink.exe', join(bin, 'YLINK.EXE')),
+  fetchAsset('code/bin/stdio.h', join(dosyan, 'STDIO.H')),
+  fetchAsset('code/smalllib/clib.lib', join(lib, 'CLIB.LIB'))
+]);
+
+for (const [source, target] of [
+  ['conio.h', 'CONIO.H'],
+  ['stdlib.h', 'STDLIB.H'],
+  ['string.h', 'STRING.H'],
+  ['ctype.h', 'CTYPE.H']
+]) {
+  const data = await readFile(new URL('../src/dos-include/' + source, import.meta.url));
+  await writeFile(join(dosyan, target), data);
+}
+
+const source = [
+  '#include <stdio.h>',
+  '#include <string.h>',
+  '#include <conio.h>',
+  '',
+  'int main(void)',
+  '{',
+  '    int number;',
+  '    int file;',
+  '    char expected[32];',
+  '    char actual[32];',
+  '',
+  '    scanf("%d", &number);',
+  '    if (number != 42) return 1;',
+  '',
+  '    strcpy(expected, "DOSYAN_FILE_OK");',
+  '    file = fopen("CHECK.TXT", "w");',
+  '    if (file == 0) return 2;',
+  '    fprintf(file, "%s", expected);',
+  '    fclose(file);',
+  '',
+  '    file = fopen("CHECK.TXT", "r");',
+  '    if (file == 0) return 3;',
+  '    fgets(actual, 32, file);',
+  '    fclose(file);',
+  '    if (strcmp(actual, expected) != 0) return 4;',
+  '',
+  '    printf("INPUT_OK\\n");',
+  '    printf("%s\\n", actual);',
+  '    return 0;',
+  '}'
+].join('\\n') + '\\n';
+
+const compileBatch = [
+  '@ECHO OFF',
+  'BIN\\CC MAIN -a > CC.LOG',
+  'IF ERRORLEVEL 1 GOTO FAILED',
+  'BIN\\ASM MAIN > ASM.LOG',
+  'IF ERRORLEVEL 1 GOTO FAILED',
+  'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB -e=MAIN.EXE > LINK.LOG',
+  'IF ERRORLEVEL 1 GOTO FAILED',
+  'MAIN.EXE < INPUT.TXT > RUN.LOG',
+  'ECHO COMPILE_OK > DONE.TXT',
+  'GOTO END',
+  '',
+  ':FAILED',
+  'ECHO BUILD_FAILED > DONE.TXT',
+  '',
+  ':END',
+  'EXIT'
+].join('\\n') + '\\n';
+
+await Promise.all([
+  writeFile(join(dosyan, 'MAIN.C'), source),
+  writeFile(join(dosyan, 'INPUT.TXT'), '42\\r\\n'),
+  writeFile(join(dosyan, 'COMPILE.BAT'), compileBatch)
+]);
+
+const run = spawnSync('xvfb-run', [
+  '-a',
+  'dosbox',
+  '-noconsole',
+  '-c', 'mount c ' + root.replaceAll('\\\\', '/'),
+  '-c', 'c:',
+  '-c', 'cd \\DOSYAN',
+  '-c', 'COMPILE.BAT',
+  '-c', 'exit'
+], {
+  encoding: 'utf8',
+  timeout: 60000,
+  env: { ...process.env, SDL_AUDIODRIVER: 'dummy' }
+});
+
+if (run.error) {
+  throw new Error('DOSBox smoke test could not start: ' + run.error.message);
+}
+if (run.status !== 0) {
+  throw new Error('DOSBox exited with status ' + run.status + '\\n' + (run.stderr || '') + '\\n' + (run.stdout || ''));
+}
+
+const done = await readFile(join(dosyan, 'DONE.TXT'), 'utf8').catch(() => '');
+const output = await readFile(join(dosyan, 'RUN.LOG'), 'utf8').catch(() => '');
+const compilerLog = await readFile(join(dosyan, 'CC.LOG'), 'utf8').catch(() => '');
+const assemblerLog = await readFile(join(dosyan, 'ASM.LOG'), 'utf8').catch(() => '');
+const linkerLog = await readFile(join(dosyan, 'LINK.LOG'), 'utf8').catch(() => '');
+const fileContent = await readFile(join(dosyan, 'CHECK.TXT'), 'utf8').catch(() => '');
+
+assert.ok(done.includes('COMPILE_OK'), 'Small-C compile/link/run sequence failed.\\n' + compilerLog + '\\n' + assemblerLog + '\\n' + linkerLog);
+assert.ok(output.includes('INPUT_OK'), 'scanf did not read redirected input. Output: ' + output);
+assert.ok(output.includes('DOSYAN_FILE_OK'), 'stdio/string functions did not round-trip the file. Output: ' + output);
+assert.equal(fileContent, 'DOSYAN_FILE_OK', 'File output did not match expected content.');
+
+console.log('DOSBox compiler smoke passed: stdio, scanf, fopen/fprintf/fgets/fclose, string functions, and conio.h.');
