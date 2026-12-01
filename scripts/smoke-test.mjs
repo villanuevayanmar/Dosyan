@@ -152,6 +152,8 @@ assert.ok(dosboxSource.includes("import stdlibHeader from './dos-include/stdlib.
 assert.ok(dosboxSource.includes("import stringHeader from './dos-include/string.h?raw'"), 'Runtime must bundle the tested string.h source');
 assert.ok(dosboxSource.includes("import ctypeHeader from './dos-include/ctype.h?raw'"), 'Runtime must bundle the tested ctype.h source');
 assert.ok(dosboxSource.includes("'BIN' + slash + 'CC MAIN -W'"), 'F8 must use the same warning-safe Small-C compiler invocation as DOSBox CI');
+assert.ok(dosboxSource.includes("'IF NOT EXIST MAIN.EXE GOTO END'"), 'F9 must only run an executable that was actually built');
+assert.ok(!dosboxSource.includes("'IF ERRORLEVEL 1 GOTO END'"), 'F9 must not rely on the inconsistent DOSBox ERRORLEVEL from Small-C tools');
 assert.ok(conioWrapper.includes('#include <stdio.h>'), 'Small-C conio wrappers rely on the bundled stdio declarations');
 assert.ok(stringWrapper.includes('#include <stdio.h>'), 'Small-C string declarations must be available through stdio.h');
 assert.ok(ctypeWrapper.includes('#include <stdio.h>'), 'Small-C character declarations must be available through stdio.h');
