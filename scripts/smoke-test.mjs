@@ -115,3 +115,22 @@ assert.ok(output.includes('@DOSYAN|LINE|10|10|20|20'), 'line should emit its par
 assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event');
 
 console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFixed(0)} KB).`);
+
+
+const dosboxSource = await readFile(new URL('../src/dosbox-preview.js', import.meta.url), 'utf8');
+for (const required of [
+  '/dosyan-files/dwed/BIN/DWED.EXE',
+  '/dosyan-files/dwed/BIN/DWEDOVL.EXE',
+  '/dosyan-files/small-c/code/bin/cc.exe',
+  '/dosyan-files/small-c/code/bin/asm.exe',
+  '/dosyan-files/small-c/code/bin/ylink.exe',
+  '/dosyan-files/small-c/code/bin/stdio.h',
+  '/dosyan-files/small-c/code/smalllib/clib.lib',
+  'DWED.EXE MAIN.C',
+  'usr.def.f8=COMPILE.BAT',
+  'usr.def.f9=BUILD.BAT',
+  'initFs',
+  'layersConfig'
+]) {
+  assert.ok(dosboxSource.includes(required), `DOS workspace setup is missing ${required}`);
+}
