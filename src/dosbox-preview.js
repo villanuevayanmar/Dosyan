@@ -48,6 +48,8 @@ const binaryFiles = [
   ['DOSYAN/BIN/ASM.EXE', '/dosyan-files/small-c/code/bin/asm.exe'],
   ['DOSYAN/BIN/YLINK.EXE', '/dosyan-files/small-c/code/bin/ylink.exe'],
   ['DOSYAN/STDIO.H', '/dosyan-files/small-c/code/bin/stdio.h'],
+  ['DOSYAN/LICENSE-DWED.TXT', '/dosyan-files/dwed/LICENSE'],
+  ['DOSYAN/LICENSE-SMALLC.TXT', '/dosyan-files/small-c/license.txt'],
   ['DOSYAN/LIB/CLIB.LIB', '/dosyan-files/small-c/code/smalllib/clib.lib']
 ];
 
@@ -190,34 +192,6 @@ textFiles['DOSYAN/README.TXT'] = [
   'Full ISO C and math-library compatibility are not provided.',
   'See LICENSE-DWED.TXT and LICENSE-SMALLC.TXT.'
 ].join(lineBreak);
-textFiles['DOSYAN/LICENSE-DWED.TXT'] = [
-  'MIT License',
-  'Copyright (c) 2020 DosWorld',
-  '',
-  'Permission is hereby granted, free of charge, to any person obtaining a copy',
-  'of this software and associated documentation files (the "Software"), to deal',
-  'in the Software without restriction, including without limitation the rights',
-  'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
-  'copies of the Software, and to permit persons to whom the Software is',
-  'furnished to do so, subject to the following conditions:',
-  '',
-  'The above copyright notice and this permission notice shall be included in all',
-  'copies or substantial portions of the Software.',
-  '',
-  'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
-  'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
-  'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.'
-].join(lineBreak);
-textFiles['DOSYAN/LICENSE-SMALLC.TXT'] = [
-  'Notice of Public Domain Status',
-  '',
-  'Small-C compiler and DOS runtime code are available royalty-free, subject to',
-  'retaining original copyright notices and crediting prior authors.',
-  '',
-  'Authors: Ron Cain, James E. Hendrix Jr., and Zane Wagner (YLink).',
-  'See https://github.com/ZaneDubya/Small-C for the complete upstream notice.'
-].join(lineBreak);
-
 async function loadRuntime() {
   if (window.Dos && window.emulators) return;
   const stylesheet = document.createElement('link');
