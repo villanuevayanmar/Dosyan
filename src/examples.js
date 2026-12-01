@@ -1,31 +1,4 @@
 export const examples = {
-  submarine: `#include <graphics.h>
-#include <conio.h>
-
-int main()
-{
-    int gd = DETECT, gm;
-
-    initgraph(&gd, &gm, "C:\\TC\\BGI");
-
-    /* SUBMARINE */
-    rectangle(100, 160, 300, 230);
-    circle(300, 195, 35);
-
-    circle(140, 195, 12);
-    circle(185, 195, 12);
-    circle(230, 195, 12);
-
-    rectangle(175, 130, 225, 160);
-
-    line(100, 160, 65, 135);
-    line(65, 135, 65, 185);
-    line(65, 185, 100, 230);
-
-    getch();
-    closegraph();
-    return 0;
-}`,
   hello: `#include <stdio.h>
 
 int main()
@@ -40,6 +13,7 @@ int main()
 int main()
 {
     int gd = DETECT, gm;
+
     initgraph(&gd, &gm, "C:\\TC\\BGI");
 
     setcolor(WHITE);
