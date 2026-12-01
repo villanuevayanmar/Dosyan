@@ -3,11 +3,14 @@
 
 int getch(void)
 {
+    int key;
 #asm
     mov ah, 00h
     int 16h
     xor ah, ah
+    mov [bp-2], ax
 #endasm
+    return key;
 }
 
 int getche(void)
@@ -20,16 +23,19 @@ int getche(void)
 
 int kbhit(void)
 {
+    int ready;
 #asm
     mov ah, 01h
     int 16h
-    jnz __dosyan_kbhit_yes
-    xor ax, ax
-    jmp __dosyan_kbhit_done
-__dosyan_kbhit_yes:
+    jz __dosyan_kbhit_no
     mov ax, 1
+    jmp __dosyan_kbhit_done
+__dosyan_kbhit_no:
+    xor ax, ax
 __dosyan_kbhit_done:
+    mov [bp-2], ax
 #endasm
+    return ready;
 }
 
 void clrscr(void)
