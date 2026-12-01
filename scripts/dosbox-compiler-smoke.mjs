@@ -80,7 +80,7 @@ const source = [
   '    printf("%s\\n", actual);',
   '    return 0;',
   '}'
-].join('\n') + '\n';
+].join(eol) + eol;
 
 const compileBatch = [
   '@ECHO OFF',
