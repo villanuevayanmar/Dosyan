@@ -10,7 +10,7 @@ const playerElement = document.querySelector('#dosbox-player');
 const status = document.querySelector('#dosbox-status');
 const encoder = new TextEncoder();
 const slash = String.fromCharCode(92);
-const lineBreak = String.fromCharCode(10);
+const lineBreak = String.fromCharCode(13, 10);
 
 let commandInterface = null;
 let savePromise = null;
@@ -268,7 +268,7 @@ async function loadDosFiles() {
   }));
 
   const files = Object.fromEntries(binary);
-  for (const [path, contents] of Object.entries(textFiles)) files[path] = encoder.encode(contents);
+  for (const [path, contents] of Object.entries(textFiles)) files[path] = encoder.encode(contents.replace(/\\r?\\n/g, lineBreak));
   files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConf);
   files['.jsdos/jsdos.json'] = encoder.encode(JSON.stringify(jsdosConfig));
 

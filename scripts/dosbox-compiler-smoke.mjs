@@ -38,8 +38,8 @@ for (const [source, target] of [
   ['string.h', 'STRING.H'],
   ['ctype.h', 'CTYPE.H']
 ]) {
-  const data = await readFile(new URL('../src/dos-include/' + source, import.meta.url));
-  await writeFile(join(dosyan, target), data);
+  const data = await readFile(new URL('../src/dos-include/' + source, import.meta.url), 'utf8');
+  await writeFile(join(dosyan, target), data.replace(/\\r?\\n/g, eol));
 }
 
 const source = [
