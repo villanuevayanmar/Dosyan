@@ -125,6 +125,9 @@ assert.deepEqual(Array.from(generatedFiles['DOSYAN/BIN/TEST.EXE']), [0, 1, 127, 
 const dosboxSource = await readFile(new URL('../src/dosbox-preview.js', import.meta.url), 'utf8');
 const conioSource = await readFile(new URL('../src/dos-include/conio.h', import.meta.url), 'utf8');
 const zipSource = await readFile(new URL('../src/runtime/zip-store.js', import.meta.url), 'utf8');
+const conioWrapper = await readFile(new URL('../src/dos-include/stdlib.h', import.meta.url), 'utf8');
+const stringWrapper = await readFile(new URL('../src/dos-include/string.h', import.meta.url), 'utf8');
+const ctypeWrapper = await readFile(new URL('../src/dos-include/ctype.h', import.meta.url), 'utf8');
 for (const required of [
   '/dosyan-files/dwed/BIN/DWED.EXE',
   '/dosyan-files/dwed/BIN/DWEDOVL.EXE',
@@ -144,6 +147,13 @@ for (const required of [
   assert.ok(dosboxSource.includes(required), `DOS workspace setup is missing ${required}`);
 }
 assert.ok(zipSource.includes('export function zipStore(files)'), 'DOS bundle ZIP writer must be present');
+assert.ok(dosboxSource.includes("import conioHeader from './dos-include/conio.h?raw'"), 'Runtime must bundle the tested conio.h source');
+assert.ok(dosboxSource.includes("import stdlibHeader from './dos-include/stdlib.h?raw'"), 'Runtime must bundle the tested stdlib.h source');
+assert.ok(dosboxSource.includes("import stringHeader from './dos-include/string.h?raw'"), 'Runtime must bundle the tested string.h source');
+assert.ok(dosboxSource.includes("import ctypeHeader from './dos-include/ctype.h?raw'"), 'Runtime must bundle the tested ctype.h source');
+assert.ok(conioWrapper.includes('#include <stdio.h>'), 'Small-C conio wrappers rely on the bundled stdio declarations');
+assert.ok(stringWrapper.includes('#include <stdio.h>'), 'Small-C string declarations must be available through stdio.h');
+assert.ok(ctypeWrapper.includes('#include <stdio.h>'), 'Small-C character declarations must be available through stdio.h');
 assert.ok(!dosboxSource.includes('initFs'), 'The v7 runtime must use a js-dos bundle, not v8 initFs.');
 assert.ok(!dosboxSource.includes('fsChanges'), 'The v7 runtime must not use the v8 fsChanges option.');
 
