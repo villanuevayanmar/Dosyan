@@ -29,7 +29,8 @@ await Promise.all([
   fetchAsset('code/bin/asm.exe', join(bin, 'ASM.EXE')),
   fetchAsset('code/bin/ylink.exe', join(bin, 'YLINK.EXE')),
   fetchAsset('code/bin/stdio.h', join(dosyan, 'STDIO.H')),
-  fetchAsset('code/smalllib/clib.lib', join(lib, 'CLIB.LIB'))
+  fetchAsset('code/smalllib/clib.lib', join(lib, 'CLIB.LIB')),
+  fetchAsset('code/smalllib/asm.lib', join(lib, 'ASM.LIB'))
 ]);
 
 for (const [source, target] of [
@@ -92,7 +93,7 @@ const compileBatch = [
   'BIN\\ASM MAIN',
   'IF NOT EXIST MAIN.OBJ GOTO FAILED',
   'ECHO AFTER_ASM > STAGE.TXT',
-  'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB -e=MAIN.EXE',
+  'BIN\\YLINK MAIN.OBJ,LIB\\CLIB.LIB,LIB\\ASM.LIB -e=MAIN.EXE -d=LINK.LOG > LINK.OUT 2> LINK.ERR',
   'IF NOT EXIST MAIN.EXE GOTO FAILED',
   'ECHO AFTER_LINK > STAGE.TXT',
   'MAIN.EXE > RUN.LOG',
@@ -157,7 +158,7 @@ const run = spawnSync('dosbox', [
 if (run.error) {
   const diagnosticFiles = [
     ['root', 'DRIVE.TXT'], ['DOSYAN', 'STAGE.TXT'], ['DOSYAN', 'DONE.TXT'],
-    ['DOSYAN', 'MAIN.ASM'], ['DOSYAN', 'ASM.LOG'], ['DOSYAN', 'LINK.LOG'],
+    ['DOSYAN', 'MAIN.ASM'], ['DOSYAN', 'ASM.LOG'], ['DOSYAN', 'LINK.LOG'], ['DOSYAN', 'LINK.OUT'], ['DOSYAN', 'LINK.ERR'],
     ['DOSYAN', 'RUN.LOG'], ['DOSYAN', 'MAIN.EXE'], ['DOSYAN', 'MAIN.OBJ'], ['DOSYAN', 'MAIN.ASM']
   ];
   const diagnostic = await Promise.all(diagnosticFiles.map(async ([folder, name]) => {
