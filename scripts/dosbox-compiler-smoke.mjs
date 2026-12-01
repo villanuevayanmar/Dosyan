@@ -91,7 +91,7 @@ const compileBatch = [
   '',
   ':END',
   'EXIT'
-].join('\n') + '\\n';
+].join('\n') + '\n';
 
 await Promise.all([
   writeFile(join(dosyan, 'MAIN.C'), source),
