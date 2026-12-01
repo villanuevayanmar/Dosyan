@@ -61,3 +61,18 @@ The js-dos v7 runtime is loaded from the project's official js-dos CDN. Its runt
 
 
 The js-dos v7 runtime is served through the same-origin `/jsdos-runtime/` route to keep browser worker scripts on the Dosyan origin. The DOSBox page is a minimal full-screen emulator workspace; Turbo C still needs to be supplied before it can open the IDE automatically.
+
+
+## Default DOS coding workspace
+
+The site opens the DOSBox workspace directly. It downloads the lightweight DOS editor and C toolchain through same-origin Vercel routes:
+
+- **Editor:** DWED with C syntax highlighting and save/open shortcuts.
+- **Compiler:** Small-C 2.5, Small-Assembler, and YLink.
+- **Libraries:** Small-C `STDIO.H` and `CLIB.LIB`, plus familiar declarations for string, character, allocation, and file functions.
+- **Console helpers:** a small BIOS-based `CONIO.H` for `getch`, `getche`, `kbhit`, and `clrscr`.
+- **Shortcuts:** F2 save, F3 open, F5 help, F8 compile/link, F9 build/run.
+
+This is an interim lightweight DOS C workspace, **not Borland Turbo C**. Small-C implements a C subset; its `STDIO.H` is not the complete ISO C library. The included `CONIO.H` is a small DOS BIOS helper, not Borland's original header. Original `graphics.h` and BGI drivers are not included, so BGI graphics programs cannot compile yet.
+
+The previous browser-based WCC/BGI compatibility workspace remains available at `/bgi-lab.html`. Turbo C installation files are not included.
