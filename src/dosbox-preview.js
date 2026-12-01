@@ -61,7 +61,8 @@ const binaryFiles = [
   ['DOSYAN/STDIO.H', '/dosyan-files/small-c/code/bin/stdio.h'],
   ['DOSYAN/LICENSE-DWED.TXT', '/dosyan-files/dwed/LICENSE'],
   ['DOSYAN/LICENSE-SMALLC.TXT', '/dosyan-files/small-c/license.txt'],
-  ['DOSYAN/LIB/CLIB.LIB', '/dosyan-files/small-c/code/smalllib/clib.lib']
+  ['DOSYAN/LIB/CLIB.LIB', '/dosyan-files/small-c/code/smalllib/clib.lib'],
+  ['DOSYAN/LIB/ASM.LIB', '/dosyan-files/small-c/code/smalllib/asm.lib']
 ];
 
 const textFiles = {};
@@ -110,7 +111,7 @@ textFiles['DOSYAN/COMPILE.BAT'] = [
   'IF NOT EXIST MAIN.ASM GOTO FAILED',
   'BIN' + slash + 'ASM MAIN',
   'IF NOT EXIST MAIN.OBJ GOTO FAILED',
-  'BIN' + slash + 'YLINK MAIN.OBJ,LIB' + slash + 'CLIB.LIB -e=MAIN.EXE',
+  'BIN' + slash + 'YLINK MAIN.OBJ,LIB' + slash + 'CLIB.LIB,LIB' + slash + 'ASM.LIB -e=MAIN.EXE',
   'IF NOT EXIST MAIN.EXE GOTO FAILED',
   'ECHO BUILD SUCCESSFUL.',
   'GOTO END',
