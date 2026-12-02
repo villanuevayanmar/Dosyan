@@ -40,9 +40,9 @@ Graphics commands are produced by the running C program and replayed on the canv
 2. Tap the code to bring up the Android/browser keyboard.
 3. Edit the C source. Changes are autosaved in that browser.
 4. Tap Run. The editor switches to one full-screen black output surface. `printf()` text and BGI graphics appear together on the same screen.
-5. `getch()` pauses the output until you tap anywhere. The Back control appears after 10 seconds.
+5. Graphics are replayed one drawing operation per screen frame, making loops visible as animations. `getch()` pauses the output until you tap anywhere. Back appears immediately.
 
-The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
+The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. Graphics events are flushed by the C compatibility header and replayed one visible drawing operation per display frame. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
 
 ## Legacy DOSBox workspace
 

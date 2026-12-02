@@ -24,6 +24,10 @@ const COLORS = [
   '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
 ];
 const STORE_KEY = 'dosyan.source.v2';
+const FRAME_ACTIONS = new Set([
+  'CLEAR', 'LINE', 'RECTANGLE', 'CIRCLE', 'ELLIPSE', 'ARC', 'PIXEL',
+  'TEXT', 'BAR', 'BAR3D', 'FILLELLIPSE', 'PIESLICE', 'SECTOR', 'POLY'
+]);
 
 let compilerWorker = null;
 let programRunning = false;
@@ -34,10 +38,8 @@ let outputBuffer = '';
 let playbackQueue = [];
 let playbackActive = false;
 let runTimer = null;
-let backRevealTimer = null;
 let outputTextCursor = { x: 10, y: 10 };
 const OUTPUT_TEXT_LINE_HEIGHT = 20;
-const OUTPUT_BACK_DELAY = 10000;
 let shiftHeld = false;
 let ctrlHeld = false;
 let altHeld = false;
@@ -368,9 +370,8 @@ function enqueueAction(action) {
 
 async function drainPlaybackQueue() {
   if (playbackActive) return;
-  playbackActive = true;
-  let processed = 0;
 
+  playbackActive = true;
   while (playbackQueue.length) {
     const action = playbackQueue.shift();
     if (action.method === 'TEXT') {
@@ -390,10 +391,10 @@ async function drainPlaybackQueue() {
       outputTextCursor = { x: 10, y: 10 };
     } else {
       draw(action.method, action.args);
+      if (FRAME_ACTIONS.has(action.method)) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
     }
-
-    processed += 1;
-    if (processed % 40 === 0) await new Promise(resolve => requestAnimationFrame(resolve));
   }
 
   playbackActive = false;
@@ -499,6 +500,7 @@ function showOutput() {
   shortcutBar.hidden = true;
   editorView.hidden = true;
   outputView.hidden = false;
+  backButton.hidden = false;
   appShell.classList.add('output-mode');
   themeColor?.setAttribute('content', '#000000');
 }
@@ -511,14 +513,6 @@ function showCode() {
   findPanel.hidden = true;
   editorView.hidden = false;
   requestAnimationFrame(() => editor.focus({ preventScroll: true }));
-}
-
-function scheduleBackButton() {
-  clearTimeout(backRevealTimer);
-  backButton.hidden = true;
-  backRevealTimer = setTimeout(() => {
-    backButton.hidden = false;
-  }, OUTPUT_BACK_DELAY);
 }
 
 function startRun() {
@@ -535,7 +529,6 @@ function startRun() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   outputTextCursor = { x: 10, y: 10 };
   showOutput();
-  scheduleBackButton();
 
   try {
     ensureCompilerWorker();
@@ -570,7 +563,6 @@ function stopRun(message = 'PROGRAM STOPPED') {
 
 function returnToEditor() {
   clearTimeout(runTimer);
-  clearTimeout(backRevealTimer);
   compilerWorker?.terminate();
   compilerWorker = null;
   programRunning = false;
