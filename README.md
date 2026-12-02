@@ -32,7 +32,7 @@ The current header exposes these BGI-style names:
 
 These names do not all have full Borland semantics. In particular, `getpixel()` currently returns 0, `kbhit()` returns 0, and `graphresult()` always returns `grOk`. `getch()` and `getche()` pause the browser's graphics-event playback at the point where the marker is processed; they do not provide true interactive character input to the C program. Fill patterns are currently simplified by the renderer rather than matching every BGI hatch pattern. Do not assume unsupported BGI functions are available.
 
-Graphics commands are produced by the running C program and replayed on the canvas. Calls to `delay()` pace that playback, which supports finite animation loops such as moving shapes. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
+Graphics commands are flushed by the compatibility header and replayed one visible drawing operation per display frame, so loops appear as animations. Calls to `delay()` add their requested pause between operations. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
 
 ## Editing and running
 
@@ -40,9 +40,9 @@ Graphics commands are produced by the running C program and replayed on the canv
 2. Tap the code to bring up the Android/browser keyboard.
 3. Edit the C source. Changes are autosaved in that browser.
 4. Tap Run. The editor switches to one full-screen black output surface. `printf()` text and BGI graphics appear together on the same screen.
-5. `getch()` pauses the output until you tap anywhere. The Back control appears after 10 seconds.
+5. Graphics are replayed one drawing operation per screen frame, making loops visible as animations. `getch()` pauses the output until you tap anywhere. Back appears immediately.
 
-The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
+The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. Graphics events are flushed by the C compatibility header and replayed one visible drawing operation per display frame. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
 
 ## Legacy DOSBox workspace
 

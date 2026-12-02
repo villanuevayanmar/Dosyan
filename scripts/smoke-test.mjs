@@ -57,12 +57,13 @@ const source = `#include <stdio.h>
 
 int main()
 {
-    int gd = DETECT, gm;
+    int gd = DETECT, gm, i;
     initgraph(&gd, &gm, "C:\\\\TC\\\\BGI");
     setcolor(YELLOW);
     circle(200, 200, 50);
     rectangle(100, 100, 300, 230);
     line(10, 10, 20, 20);
+    for (i = 0; i < 3; i++) circle(30 + i, 40, 10);
     printf("DOSYAN_SMOKE_OK\\n");
     getch();
     closegraph();
@@ -77,6 +78,9 @@ assert.equal(runCode, 0, 'compiled C program should run successfully');
 assert.ok(output.includes('DOSYAN_SMOKE_OK'), 'program printf output should reach stdout');
 assert.ok(output.includes('@DOSYAN|INIT'), 'initgraph should emit a graphics event');
 assert.ok(output.includes('@DOSYAN|CIRCLE|200|200|50'), 'circle should emit its parameters');
+assert.ok(output.includes('@DOSYAN|CIRCLE|30|40|10'), 'looped circle at x=30 should emit a drawing event');
+assert.ok(output.includes('@DOSYAN|CIRCLE|31|40|10'), 'looped circle at x=31 should emit a drawing event');
+assert.ok(output.includes('@DOSYAN|CIRCLE|32|40|10'), 'looped circle at x=32 should emit a drawing event');
 assert.ok(output.includes('@DOSYAN|RECTANGLE|100|100|300|230'), 'rectangle should emit its parameters');
 assert.ok(output.includes('@DOSYAN|LINE|10|10|20|20'), 'line should emit its parameters');
 assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event');
@@ -175,7 +179,12 @@ assert.ok(!mobileIndex.includes('id="run-status"'), 'output screen must not show
 assert.ok(!mobileIndex.includes('id="continue-program"'), 'getch must not require a separate Continue button');
 assert.ok(mobileMain.includes('function appendOutputText('), 'stdio must render into the graphics canvas');
 assert.ok(mobileMain.includes('ctx.fillText(character, outputTextCursor.x, outputTextCursor.y)'), 'stdio text must be drawn on the shared canvas');
-assert.ok(mobileMain.includes('const OUTPUT_BACK_DELAY = 10000'), 'back control must be delayed by ten seconds');
 assert.ok(mobileMain.includes("outputView.addEventListener('pointerdown'"), 'tapping the output must resume getch');
 assert.ok(mobileMain.includes("appShell.classList.add('output-mode')"), 'Run must switch to full-screen output mode');
 assert.ok(mobileMain.includes("action.method === 'TEXT'"), 'stdio chunks must be queued with graphics output');
+
+
+assert.ok(graphicsHeader.split('fflush(stdout)').length - 1 >= 15, 'graphics calls must flush events immediately for live animation');
+assert.ok(mobileMain.includes("const FRAME_ACTIONS = new Set("), 'graphics playback must identify visible drawing commands');
+assert.ok(mobileMain.includes("await new Promise(resolve => requestAnimationFrame(resolve))"), 'drawing commands must yield between display frames');
+assert.ok(mobileMain.includes("backButton.hidden = false;"), 'Back control must appear as soon as output opens');
