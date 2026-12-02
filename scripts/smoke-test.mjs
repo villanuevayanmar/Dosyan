@@ -112,6 +112,11 @@ assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event')
 console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFixed(0)} KB).`);
 
 
+const workerSource = await readFile(new URL('../src/compiler.worker.js', import.meta.url), 'utf8');
+assert.ok(workerSource.includes('wasi_snapshot_preview1: wasi.wasiImport'), 'browser worker must provide the WASI preview1 import namespace used by the compiler');
+
+
+
 const generatedBundle = zipStore({
   '.jsdos/dosbox.conf': '[autoexec]\\nc: ',
   '.jsdos/jsdos.json': '{"layersConfig":{"version":2,"layers":[]}}',
@@ -181,3 +186,12 @@ assert.ok(mobileStyles.includes('env(safe-area-inset-top)'), 'mobile layout must
 assert.ok(!mobileStyles.includes('.dos-menu') && !mobileStyles.includes('.mobile-tabs'), 'phone editor must not use the old desktop menu or editor/output tabs');
 
 console.log('Dosyan mobile editor structure and native-input hooks passed.');
+
+assert.ok(mobileIndex.includes('Dosyan - Yanmar'), 'top bar must show the Dosyan - Yanmar product title');
+assert.ok(mobileIndex.includes('id="shortcut-bar"'), 'editor must include the mobile shortcut strip');
+for (const shortcut of ['shift', 'tab', 'find', 'undo', 'redo', 'up', 'save', 'escape', 'ctrl', 'alt', 'home', 'end', 'left', 'down', 'right']) {
+  assert.ok(mobileIndex.includes(`data-shortcut="${shortcut}"`), `mobile editor shortcut ${shortcut} must be present`);
+}
+for (const handler of ['function undo()', 'function redo()', 'function findNext()', 'function moveCaret(direction)', 'function indentCode(']) {
+  assert.ok(mobileMain.includes(handler), `mobile shortcut handler missing: ${handler}`);
+}

@@ -114,7 +114,9 @@ async function runWasi(filePath, args) {
   });
 
   const binary = fs.readFileSync(filePath);
-  const { instance } = await WebAssembly.instantiate(binary, wasi.wasiImport);
+  const { instance } = await WebAssembly.instantiate(binary, {
+    wasi_snapshot_preview1: wasi.wasiImport
+  });
 
   if (instance.exports.memory) {
     wasi.setMemory(instance.exports.memory);

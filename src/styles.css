@@ -256,3 +256,96 @@ button:focus-visible { outline: 2px solid #65a9e8; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+
+.find-panel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 5px 9px;
+  background: #202326;
+  border-top: 1px solid #343a40;
+}
+.find-panel input {
+  min-width: 0;
+  flex: 1;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid #49515a;
+  border-radius: 4px;
+  outline: none;
+  color: #e4e7eb;
+  background: #282c34;
+  font-size: 14px;
+}
+.find-panel input:focus { border-color: #6ca9df; }
+.find-panel button {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid #404850;
+  border-radius: 4px;
+  color: #d5dbe1;
+  background: #2b3036;
+  font-size: 12px;
+}
+
+.shortcut-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 7px max(4px, env(safe-area-inset-bottom));
+  background: #202326;
+  border-top: 1px solid #30353a;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.shortcut-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 33px;
+}
+.shortcut-row button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 33px;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  color: #d7dbe0;
+  background: transparent;
+  font: 600 11px Roboto, "Segoe UI", sans-serif;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.shortcut-row button:active { background: #3b424a; }
+.shortcut-row button.active { color: #fff; background: #315f4b; }
+.shortcut-row button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.shortcut-row button[data-shortcut="undo"],
+.shortcut-row button[data-shortcut="redo"],
+.shortcut-row button[data-shortcut="up"],
+.shortcut-row button[data-shortcut="left"],
+.shortcut-row button[data-shortcut="down"],
+.shortcut-row button[data-shortcut="right"] {
+  font-size: 20px;
+  font-weight: 400;
+}
+@media (max-width: 350px) {
+  .shortcut-bar { padding-left: 4px; padding-right: 4px; }
+  .shortcut-row { gap: 1px; }
+  .shortcut-row button { font-size: 10px; }
+}
