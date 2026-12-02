@@ -63,7 +63,7 @@ static int __dosyan_color = WHITE;
 static int __dosyan_background = BLACK;
 static int __dosyan_fill = WHITE;
 
-#define __DOSYAN_EVENT0(name) printf("\x1E@DOSYAN|" name "\x1F\n", fflush(stdout))
+#define __DOSYAN_EVENT0(name) printf("\x1E@DOSYAN|" name "\x1F\n"), fflush(stdout)
 
 #define initgraph(gd, gm, driver) \
     ((void)(*(gd) = VGA), (void)(*(gm) = VGAHI), __DOSYAN_EVENT0("INIT"))
@@ -74,50 +74,50 @@ static int __dosyan_fill = WHITE;
 #define clrscr() __DOSYAN_EVENT0("CLRCONSOLE")
 
 #define setcolor(c) \
-    ((__dosyan_color = (c), printf("\x1E@DOSYAN|COLOR|%d\x1F\n", __dosyan_color, fflush(stdout))))
+    ((__dosyan_color = (c), printf("\x1E@DOSYAN|COLOR|%d\x1F\n", __dosyan_color), fflush(stdout)))
 #define getcolor() (__dosyan_color)
 #define setbkcolor(c) \
-    ((__dosyan_background = (c), printf("\x1E@DOSYAN|BGCOLOR|%d\x1F\n", __dosyan_background, fflush(stdout))))
+    ((__dosyan_background = (c), printf("\x1E@DOSYAN|BGCOLOR|%d\x1F\n", __dosyan_background), fflush(stdout)))
 #define getbkcolor() (__dosyan_background)
 #define setfillstyle(pattern, c) \
-    ((__dosyan_fill = (c), printf("\x1E@DOSYAN|FILLSTYLE|%d|%d\x1F\n", (pattern), __dosyan_fill, fflush(stdout))))
+    ((__dosyan_fill = (c), printf("\x1E@DOSYAN|FILLSTYLE|%d|%d\x1F\n", (pattern), __dosyan_fill), fflush(stdout)))
 #define setlinestyle(style, pattern, thickness) \
-    printf("\x1E@DOSYAN|LINESTYLE|%d|%d|%u\x1F\n", (style), (thickness), (unsigned)(pattern), fflush(stdout))
+    printf("\x1E@DOSYAN|LINESTYLE|%d|%d|%u\x1F\n", (style), (thickness), (unsigned)(pattern)), fflush(stdout)
 #define setviewport(l, t, r, b, clip) \
-    printf("\x1E@DOSYAN|VIEWPORT|%d|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), (clip), fflush(stdout))
+    printf("\x1E@DOSYAN|VIEWPORT|%d|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), (clip)), fflush(stdout)
 
 #define line(x1, y1, x2, y2) \
-    printf("\x1E@DOSYAN|LINE|%d|%d|%d|%d\x1F\n", (x1), (y1), (x2), (y2), fflush(stdout))
+    printf("\x1E@DOSYAN|LINE|%d|%d|%d|%d\x1F\n", (x1), (y1), (x2), (y2)), fflush(stdout)
 #define rectangle(l, t, r, b) \
-    printf("\x1E@DOSYAN|RECTANGLE|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), fflush(stdout))
+    printf("\x1E@DOSYAN|RECTANGLE|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b)), fflush(stdout)
 #define circle(x, y, radius) \
-    printf("\x1E@DOSYAN|CIRCLE|%d|%d|%d\x1F\n", (x), (y), (radius), fflush(stdout))
+    printf("\x1E@DOSYAN|CIRCLE|%d|%d|%d\x1F\n", (x), (y), (radius)), fflush(stdout)
 #define ellipse(x, y, start, end, rx, ry) \
-    printf("\x1E@DOSYAN|ELLIPSE|%d|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (rx), (ry), fflush(stdout))
+    printf("\x1E@DOSYAN|ELLIPSE|%d|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (rx), (ry)), fflush(stdout)
 #define arc(x, y, start, end, radius) \
-    printf("\x1E@DOSYAN|ARC|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (radius), fflush(stdout))
+    printf("\x1E@DOSYAN|ARC|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (radius)), fflush(stdout)
 #define putpixel(x, y, c) \
-    printf("\x1E@DOSYAN|PIXEL|%d|%d|%d\x1F\n", (x), (y), (c), fflush(stdout))
+    printf("\x1E@DOSYAN|PIXEL|%d|%d|%d\x1F\n", (x), (y), (c)), fflush(stdout)
 #define getpixel(x, y) (0)
 #define outtextxy(x, y, value) \
-    printf("\x1E@DOSYAN|TEXT|%d|%d|%s\x1F\n", (x), (y), (value), fflush(stdout))
+    printf("\x1E@DOSYAN|TEXT|%d|%d|%s\x1F\n", (x), (y), (value)), fflush(stdout)
 #define bar(l, t, r, b) \
-    printf("\x1E@DOSYAN|BAR|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), fflush(stdout))
+    printf("\x1E@DOSYAN|BAR|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b)), fflush(stdout)
 #define bar3d(l, t, r, b, depth, topflag) \
-    printf("\x1E@DOSYAN|BAR3D|%d|%d|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), (depth), (topflag), fflush(stdout))
+    printf("\x1E@DOSYAN|BAR3D|%d|%d|%d|%d|%d|%d\x1F\n", (l), (t), (r), (b), (depth), (topflag)), fflush(stdout)
 #define fillellipse(x, y, rx, ry) \
-    printf("\x1E@DOSYAN|FILLELLIPSE|%d|%d|%d|%d\x1F\n", (x), (y), (rx), (ry), fflush(stdout))
+    printf("\x1E@DOSYAN|FILLELLIPSE|%d|%d|%d|%d\x1F\n", (x), (y), (rx), (ry)), fflush(stdout)
 #define pieslice(x, y, start, end, radius) \
-    printf("\x1E@DOSYAN|PIESLICE|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (radius), fflush(stdout))
+    printf("\x1E@DOSYAN|PIESLICE|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (radius)), fflush(stdout)
 #define sector(x, y, start, end, rx, ry) \
-    printf("\x1E@DOSYAN|SECTOR|%d|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (rx), (ry), fflush(stdout))
+    printf("\x1E@DOSYAN|SECTOR|%d|%d|%d|%d|%d|%d\x1F\n", (x), (y), (start), (end), (rx), (ry)), fflush(stdout)
 
 #define getmaxx() 639
 #define getmaxy() 479
 #define getmaxcolor() 15
 #define graphresult() 0
 #define grapherrormsg(error) ("No graphics error")
-#define delay(milliseconds) printf("\x1E@DOSYAN|DELAY|%d\x1F\n", (milliseconds), fflush(stdout))
+#define delay(milliseconds) printf("\x1E@DOSYAN|DELAY|%d\x1F\n", (milliseconds)), fflush(stdout)
 #define getch() ((void)__DOSYAN_EVENT0("GETCH"), 0)
 #define getche() ((void)__DOSYAN_EVENT0("GETCH"), 0)
 #define kbhit() 0
@@ -125,7 +125,7 @@ static int __dosyan_fill = WHITE;
 static void drawpoly(int count, int *points)
 {
     int i;
-    printf("\x1E@DOSYAN|POLY|%d|0", count, fflush(stdout));
+    printf("\x1E@DOSYAN|POLY|%d|0", count), fflush(stdout);
     for (i = 0; i < count * 2; i++)
         printf("|%d", points[i]);
     printf("\x1F\n");
@@ -135,7 +135,7 @@ static void drawpoly(int count, int *points)
 static void fillpoly(int count, int *points)
 {
     int i;
-    printf("\x1E@DOSYAN|POLY|%d|1", count, fflush(stdout));
+    printf("\x1E@DOSYAN|POLY|%d|1", count), fflush(stdout);
     for (i = 0; i < count * 2; i++)
         printf("|%d", points[i]);
     printf("\x1F\n");

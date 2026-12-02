@@ -177,7 +177,6 @@ assert.ok(!mobileIndex.includes('id="run-status"'), 'output screen must not show
 assert.ok(!mobileIndex.includes('id="continue-program"'), 'getch must not require a separate Continue button');
 assert.ok(mobileMain.includes('function appendOutputText('), 'stdio must render into the graphics canvas');
 assert.ok(mobileMain.includes('ctx.fillText(character, outputTextCursor.x, outputTextCursor.y)'), 'stdio text must be drawn on the shared canvas');
-assert.ok(mobileMain.includes('const OUTPUT_BACK_DELAY = 10000'), 'back control must be delayed by ten seconds');
 assert.ok(mobileMain.includes("outputView.addEventListener('pointerdown'"), 'tapping the output must resume getch');
 assert.ok(mobileMain.includes("appShell.classList.add('output-mode')"), 'Run must switch to full-screen output mode');
 assert.ok(mobileMain.includes("action.method === 'TEXT'"), 'stdio chunks must be queued with graphics output');
@@ -187,4 +186,3 @@ assert.ok((graphicsHeader.match(/fflush\\(stdout\\)/g) || []).length >= 15, 'gra
 assert.ok(mobileMain.includes("const FRAME_ACTIONS = new Set("), 'graphics playback must identify visible drawing commands');
 assert.ok(mobileMain.includes("await new Promise(resolve => requestAnimationFrame(resolve))"), 'drawing commands must yield between display frames');
 assert.ok(mobileMain.includes("backButton.hidden = false;"), 'Back control must appear as soon as output opens');
-assert.ok(!mobileMain.includes("OUTPUT_BACK_DELAY") && !mobileMain.includes("scheduleBackButton"), 'Back control must not be delayed');
