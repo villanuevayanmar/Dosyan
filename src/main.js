@@ -24,10 +24,6 @@ const COLORS = [
   '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
 ];
 const STORE_KEY = 'dosyan.source.v2';
-const FRAME_ACTIONS = new Set([
-  'CLEAR', 'LINE', 'RECTANGLE', 'CIRCLE', 'ELLIPSE', 'ARC', 'PIXEL',
-  'TEXT', 'BAR', 'BAR3D', 'FILLELLIPSE', 'PIESLICE', 'SECTOR', 'POLY'
-]);
 
 let compilerWorker = null;
 let programRunning = false;
@@ -391,9 +387,6 @@ async function drainPlaybackQueue() {
       outputTextCursor = { x: 10, y: 10 };
     } else {
       draw(action.method, action.args);
-      if (FRAME_ACTIONS.has(action.method)) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-      }
     }
   }
 

@@ -185,6 +185,7 @@ assert.ok(mobileMain.includes("action.method === 'TEXT'"), 'stdio chunks must be
 
 
 assert.ok(graphicsHeader.split('fflush(stdout)').length - 1 >= 15, 'graphics calls must flush events immediately for live animation');
-assert.ok(mobileMain.includes("const FRAME_ACTIONS = new Set("), 'graphics playback must identify visible drawing commands');
-assert.ok(mobileMain.includes("await new Promise(resolve => requestAnimationFrame(resolve))"), 'drawing commands must yield between display frames');
+assert.ok(!mobileMain.includes("await new Promise(resolve => requestAnimationFrame(resolve))"), 'drawing calls must not insert a frame wait after every primitive');
+assert.ok(mobileMain.includes("action.method === 'DELAY'") && mobileMain.includes("setTimeout(resolve, duration)"), 'delay() must remain the explicit timed playback pause');
+assert.ok(mobileMain.includes("action.method === 'GETCH'") && mobileMain.includes("keyResume = resolve"), 'getch() must still pause playback until a tap');
 assert.ok(mobileMain.includes("backButton.hidden = false;"), 'Back control must appear as soon as output opens');
