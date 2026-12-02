@@ -40,7 +40,7 @@ Graphics commands are produced by the running C program and replayed on the canv
 4. Tap Run. The editor switches to one full-screen black output surface. `printf()` text and BGI graphics appear together on the same screen.
 5. `getch()` pauses the output until you tap anywhere. The Back control appears after 10 seconds.
 
-The output canvas appears when the program calls `initgraph()`. A console-only program shows its text output instead. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
+The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
 
 ## Legacy DOSBox workspace
 
