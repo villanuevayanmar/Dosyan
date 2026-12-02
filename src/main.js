@@ -11,9 +11,10 @@ const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const runButton = $('#run-button');
 const stopButton = $('#stop-button');
 const runStatus = $('#run-status');
-const keyEntry = $('#key-entry');
-const keyInput = $('#key-input');
-const overlay = $('#screen-overlay');
+const highlight = $('#code-highlight');
+const editorView = $('#editor-view');
+const outputView = $('#output-view');
+const continueButton = $('#continue-program');
 const COLORS = [
   '#000000', '#0000AA', '#00AA00', '#00AAAA', '#AA0000', '#AA00AA', '#AA5500', '#AAAAAA',
   '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
@@ -22,6 +23,7 @@ const STORE_KEY = 'dosyan.source.v2';
 
 let compilerWorker = null;
 let programRunning = false;
+let programExitCode = 0;
 let waitingForKey = false;
 let keyResume = null;
 let outputBuffer = '';
@@ -41,18 +43,53 @@ function setStatus(text, state = 'ready') {
   runStatus.innerHTML = `<span class="status-dot ${state}"></span><span>${text}</span>`;
 }
 
+const KEYWORDS = new Set('auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while'.split(' '));
+const GRAPHICS_CONSTANTS = new Set('DETECT VGA VGAHI CGA CGAHI EGA EGAHI BLACK BLUE GREEN CYAN RED MAGENTA BROWN LIGHTGRAY DARKGRAY LIGHTBLUE LIGHTGREEN LIGHTCYAN LIGHTRED LIGHTMAGENTA YELLOW WHITE SOLID_LINE DOTTED_LINE CENTER_LINE DASHED_LINE USERBIT_LINE NORM_WIDTH THICK_WIDTH EMPTY_FILL SOLID_FILL LINE_FILL LTSLASH_FILL SLASH_FILL BKSLASH_FILL LTBKSLASH_FILL HATCH_FILL XHATCH_FILL INTERLEAVE_FILL WIDE_DOT_FILL CLOSE_DOT_FILL USER_FILL COPY_PUT XOR_PUT OR_PUT AND_PUT NOT_PUT grOk MAXCOLORS'.split(' '));
+const TOKEN_PATTERN = /\/\*[\\s\\S]*?\\*\\/|\/\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|^\\s*#.*$|\\b(?:auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|int|long|register|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while)\\b|\\b(?:DETECT|VGA|VGAHI|CGA|CGAHI|EGA|EGAHI|BLACK|BLUE|GREEN|CYAN|RED|MAGENTA|BROWN|LIGHTGRAY|DARKGRAY|LIGHTBLUE|LIGHTGREEN|LIGHTCYAN|LIGHTRED|LIGHTMAGENTA|YELLOW|WHITE|SOLID_LINE|DOTTED_LINE|CENTER_LINE|DASHED_LINE|USERBIT_LINE|NORM_WIDTH|THICK_WIDTH|EMPTY_FILL|SOLID_FILL|LINE_FILL|LTSLASH_FILL|SLASH_FILL|BKSLASH_FILL|LTBKSLASH_FILL|HATCH_FILL|XHATCH_FILL|INTERLEAVE_FILL|WIDE_DOT_FILL|CLOSE_DOT_FILL|USER_FILL|COPY_PUT|XOR_PUT|OR_PUT|AND_PUT|NOT_PUT|grOk|MAXCOLORS)\\b|\\b\\d+(?:\\.\\d+)?\\b|\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()/gm;
+
+function escapeHTML(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function renderHighlight() {
+  const source = editor.value;
+  let cursor = 0;
+  const output = [];
+
+  for (const match of source.matchAll(TOKEN_PATTERN)) {
+    const token = match[0];
+    const start = match.index;
+    output.push(escapeHTML(source.slice(cursor, start)));
+
+    let type = 'token-function';
+    if (token.startsWith('//') || token.startsWith('/*')) type = 'token-comment';
+    else if (token.startsWith('"') || token.startsWith("'")) type = 'token-string';
+    else if (token.trimStart().startsWith('#')) type = 'token-preprocessor';
+    else if (KEYWORDS.has(token)) type = 'token-keyword';
+    else if (GRAPHICS_CONSTANTS.has(token)) type = 'token-constant';
+    else if (/^\\d/.test(token)) type = 'token-number';
+
+    output.push(`<span class="${type}">${escapeHTML(token)}</span>`);
+    cursor = start + token.length;
+  }
+
+  output.push(escapeHTML(source.slice(cursor)));
+  highlight.innerHTML = output.join('') || ' ';
+}
+
 function updateEditorMeta() {
   const count = editor.value.split('\n').length;
   lineNumbers.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
   lineCount.textContent = `${count} LINES`;
+  renderHighlight();
 }
 
 function saveSource() {
   try {
     localStorage.setItem(STORE_KEY, editor.value);
-    $('#save-state').textContent = 'SAVED LOCALLY';
+    $('#save-state').textContent = 'Saved';
   } catch {
-    $('#save-state').textContent = 'SAVE UNAVAILABLE';
+    $('#save-state').textContent = 'Not saved';
   }
 }
 
@@ -113,7 +150,7 @@ function draw(method, args = []) {
     lineWidth = 1;
     ctx.fillStyle = color(backgroundColor);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    overlay.hidden = true;
+    canvas.hidden = false;
     return;
   }
 
@@ -293,11 +330,11 @@ async function drainPlaybackQueue() {
     const action = playbackQueue.shift();
     if (action.method === 'GETCH') {
       waitingForKey = true;
-      keyEntry.hidden = false;
-      keyInput.focus();
-      setStatus('PRESS ANY KEY TO CONTINUE', 'waiting');
+      continueButton.hidden = false;
+      setStatus('PAUSED', 'waiting');
+      updateRunControls();
       await new Promise(resolve => { keyResume = resolve; });
-      keyEntry.hidden = true;
+      continueButton.hidden = true;
       waitingForKey = false;
       keyResume = null;
     } else if (action.method === 'DELAY') {
@@ -314,16 +351,16 @@ async function drainPlaybackQueue() {
   }
 
   playbackActive = false;
+  updateRunControls();
   if (!programRunning) {
-    runButton.disabled = false;
-    setStatus('PROGRAM FINISHED');
+    if (programExitCode !== 0) setStatus(`PROGRAM EXITED WITH CODE ${programExitCode}`, 'error');
+    else setStatus('PROGRAM FINISHED');
   }
 }
 
 function resumePlayback() {
   if (!waitingForKey || !keyResume) return;
-  keyInput.value = '';
-  keyEntry.hidden = true;
+  continueButton.hidden = true;
   waitingForKey = false;
   keyResume();
 }
@@ -379,35 +416,53 @@ function ensureCompilerWorker() {
       clearTimeout(runTimer);
       consumeOutput('', false, true);
       programRunning = false;
-      stopButton.disabled = true;
-      if (data.exitCode !== 0) {
-        setStatus(`PROGRAM EXITED WITH CODE ${data.exitCode}`, 'error');
+      programExitCode = data.exitCode || 0;
+      if (programExitCode !== 0) {
+        setStatus(`PROGRAM EXITED WITH CODE ${programExitCode}`, 'error');
       } else if (!playbackActive && playbackQueue.length === 0) {
-        runButton.disabled = false;
         setStatus('PROGRAM FINISHED');
       } else {
-        setStatus('PLAYING GRAPHICS OUTPUT', 'running');
+        setStatus('RENDERING OUTPUT', 'running');
       }
+      updateRunControls();
     }
     if (data.type === 'error') {
       clearTimeout(runTimer);
       appendConsoleText(`${data.message}\n`, true);
       programRunning = false;
-      runButton.disabled = false;
-      stopButton.disabled = true;
+      programExitCode = 1;
       setStatus('COMPILER / RUNTIME ERROR', 'error');
+      updateRunControls();
     }
   };
   compilerWorker.onerror = event => {
     clearTimeout(runTimer);
     appendConsoleText(`${event.message || 'Compiler worker failed.'}\n`, true);
     programRunning = false;
-    runButton.disabled = false;
-    stopButton.disabled = true;
+    programExitCode = 1;
     setStatus('WORKER ERROR', 'error');
+    updateRunControls();
     compilerWorker?.terminate();
     compilerWorker = null;
   };
+}
+
+function updateRunControls() {
+  const busy = programRunning || playbackActive || waitingForKey;
+  runButton.hidden = busy;
+  stopButton.hidden = !busy;
+}
+
+function showOutput() {
+  editor.blur();
+  editorView.hidden = true;
+  outputView.hidden = false;
+}
+
+function showCode() {
+  outputView.hidden = true;
+  editorView.hidden = false;
+  requestAnimationFrame(() => editor.focus({ preventScroll: true }));
 }
 
 function startRun() {
@@ -417,20 +472,22 @@ function startRun() {
   consoleOutput.textContent = '';
   outputBuffer = '';
   playbackQueue = [];
-  overlay.hidden = true;
+  programExitCode = 0;
+  continueButton.hidden = true;
+  canvas.hidden = true;
 
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  showOutput();
 
   ensureCompilerWorker();
   programRunning = true;
-  runButton.disabled = true;
-  stopButton.disabled = false;
+  updateRunControls();
   setStatus('STARTING C TOOLCHAIN…', 'running');
-  appendConsoleText('Preparing compiler and graphics environment…\n');
+  appendConsoleText('Preparing compiler…\\n');
 
   compilerWorker.postMessage({ type: 'run', source: editor.value });
-  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 60000);
+  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
@@ -440,34 +497,34 @@ function stopRun(message = 'PROGRAM STOPPED') {
   compilerWorker?.terminate();
   compilerWorker = null;
   programRunning = false;
+  programExitCode = 0;
   playbackQueue = [];
   playbackActive = false;
   waitingForKey = false;
   if (keyResume) keyResume();
   keyResume = null;
-  keyEntry.hidden = true;
-  runButton.disabled = false;
-  stopButton.disabled = true;
+  continueButton.hidden = true;
+  updateRunControls();
   setStatus(message, 'ready');
-  appendConsoleText(`${message}\n`);
-}
-
-function setTab(tab) {
-  document.querySelectorAll('.mobile-tab').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
-  $('.editor-panel').classList.toggle('mobile-hidden', tab !== 'code');
-  $('.output-panel').classList.toggle('mobile-hidden', tab === 'code');
+  appendConsoleText(`${message}\\n`);
 }
 
 editor.value = localStorage.getItem(STORE_KEY) || examples.hello;
 updateEditorMeta();
+saveSource();
 
 editor.addEventListener('input', () => {
   updateEditorMeta();
-  $('#save-state').textContent = 'UNSAVED';
+  $('#save-state').textContent = 'Unsaved';
   saveSource();
 });
 
-editor.addEventListener('scroll', () => { lineNumbers.scrollTop = editor.scrollTop; });
+editor.addEventListener('scroll', () => {
+  lineNumbers.scrollTop = editor.scrollTop;
+  highlight.scrollTop = editor.scrollTop;
+  highlight.scrollLeft = editor.scrollLeft;
+});
+
 editor.addEventListener('keydown', event => {
   if (event.key === 'Tab') {
     event.preventDefault();
@@ -478,52 +535,13 @@ editor.addEventListener('keydown', event => {
   }
 });
 
-$('#example-select').addEventListener('change', event => {
-  const next = examples[event.target.value];
-  if (!next) return;
-  editor.value = next;
-  updateEditorMeta();
-  saveSource();
-});
+runButton.addEventListener('click', startRun);
+stopButton.addEventListener('click', () => stopRun());
+$('#back-to-code').addEventListener('click', showCode);
+continueButton.addEventListener('click', resumePlayback);
 
-$('#run-button').addEventListener('click', startRun);
-$('#stop-button').addEventListener('click', () => stopRun());
-$('#clear-screen').addEventListener('click', () => {
-  backgroundColor = 0;
-  ctx.fillStyle = color(backgroundColor);
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  overlay.hidden = true;
-});
-$('#clear-console').addEventListener('click', () => { consoleOutput.textContent = ''; });
-$('#download-button').addEventListener('click', () => {
-  const blob = new Blob([editor.value], { type: 'text/x-c' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = 'main.c';
-  anchor.click();
-  URL.revokeObjectURL(url);
-});
-$('#file-input').addEventListener('change', async event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  editor.value = await file.text();
-  updateEditorMeta();
-  saveSource();
-  event.target.value = '';
-});
-$('#fullscreen-button').addEventListener('click', async () => {
-  const target = $('#output-screen');
-  if (!document.fullscreenElement) await target.requestFullscreen?.();
-  else await document.exitFullscreen?.();
-});
-$('#send-key').addEventListener('click', resumePlayback);
-$('#enter-key').addEventListener('click', resumePlayback);
-keyInput.addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); resumePlayback(); }
-});
 document.addEventListener('keydown', event => {
-  if (waitingForKey && event.target !== keyInput) {
+  if (waitingForKey && event.target !== editor) {
     event.preventDefault();
     resumePlayback();
   }
@@ -532,8 +550,14 @@ document.addEventListener('keydown', event => {
     startRun();
   }
 });
-$('#mobile-code').addEventListener('click', () => setTab('code'));
-$('#mobile-output').addEventListener('click', () => setTab('output'));
 
-setTab('code');
+function syncAppViewport() {
+  const height = window.visualViewport?.height || window.innerHeight;
+  document.documentElement.style.setProperty('--app-height', `${height}px`);
+}
+
+syncAppViewport();
+window.visualViewport?.addEventListener('resize', syncAppViewport);
+window.addEventListener('resize', syncAppViewport);
+
 window.addEventListener('beforeunload', () => compilerWorker?.terminate());

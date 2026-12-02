@@ -1,12 +1,58 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#000" />
-<meta http-equiv="refresh" content="0;url=/dosbox.html" />
-<title>DOSYAN</title>
-<script>location.replace('/dosbox.html');</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#202326" />
+  <meta name="description" content="A mobile-first C programming editor with browser-based graphics output." />
+  <title>Dosyan — C Editor</title>
 </head>
-<body></body>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="file-identity">
+        <span class="file-icon" aria-hidden="true">C</span>
+        <span class="file-name">prac.c</span>
+        <span class="save-state" id="save-state" aria-live="polite">Saved</span>
+      </div>
+      <div class="top-actions">
+        <button class="stop-button" id="stop-button" type="button" aria-label="Stop program" title="Stop" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
+        </button>
+        <button class="run-button" id="run-button" type="button" aria-label="Run program" title="Run">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-view">
+      <section class="editor-view" id="editor-view" aria-label="C source editor">
+        <div class="code-area">
+          <pre class="line-numbers" id="line-numbers" aria-hidden="true">1</pre>
+          <div class="editor-surface">
+            <pre class="code-highlight" id="code-highlight" aria-hidden="true"></pre>
+            <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" enterkeyhint="enter" aria-label="C source code editor" aria-describedby="file-name"></textarea>
+          </div>
+        </div>
+        <span id="line-count" hidden></span>
+      </section>
+
+      <section class="output-view" id="output-view" aria-label="Program output" hidden>
+        <div class="output-toolbar">
+          <span>OUTPUT</span>
+          <button id="back-to-code" type="button">‹ Code</button>
+        </div>
+        <div class="output-body">
+          <canvas id="graphics-canvas" width="640" height="480" aria-label="C graphics output" hidden></canvas>
+          <div class="run-status" id="run-status" role="status" aria-live="polite">
+            <span class="status-dot ready"></span><span>READY</span>
+          </div>
+          <pre id="console-output" aria-live="polite"></pre>
+          <button class="continue-button" id="continue-program" type="button" hidden>Continue</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
 </html>
