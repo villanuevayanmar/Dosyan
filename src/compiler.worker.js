@@ -1,4 +1,4 @@
-import { WASI, WASIExitError } from '@wasmer/wasi';
+import { runWasi } from './runtime/wasi-runner.js';
 import { WasmFs } from '@wasmer/wasmfs';
 import { unzipSync } from 'fflate';
 import path from 'path-browserify';
@@ -97,38 +97,6 @@ async function setup() {
   return setupPromise;
 }
 
-async function runWasi(filePath, args) {
-  const currentDirectory = environment.PWD || HOME;
-  const wasi = new WASI({
-    args,
-    env: environment,
-    bindings: {
-      ...WASI.defaultBindings,
-      fs,
-      path
-    },
-    preopens: {
-      '/': '/',
-      '.': currentDirectory
-    }
-  });
-
-  const binary = fs.readFileSync(filePath);
-  const { instance } = await WebAssembly.instantiate(binary, wasi.wasiImport);
-
-  if (instance.exports.memory) {
-    wasi.setMemory(instance.exports.memory);
-  }
-
-  try {
-    await wasi.start(instance);
-    return 0;
-  } catch (error) {
-    if (error instanceof WASIExitError) return error.code || 0;
-    throw error;
-  }
-}
-
 async function runProgram(source) {
   await setup();
   post('status', { text: 'COMPILING C SOURCE…' });
@@ -141,7 +109,7 @@ async function runProgram(source) {
     '-o',
     'program.wasm',
     'main.c'
-  ]);
+  ], { fs, path, environment });
 
   if (compileCode !== 0) {
     post('done', { exitCode: compileCode });
@@ -149,7 +117,7 @@ async function runProgram(source) {
   }
 
   post('status', { text: 'RUNNING PROGRAM…' });
-  const runCode = await runWasi(`${HOME}/program.wasm`, ['program.wasm']);
+  const runCode = await runWasi(`${HOME}/program.wasm`, ['program.wasm'], { fs, path, environment });
   post('done', { exitCode: runCode });
 }
 

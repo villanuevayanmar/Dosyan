@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { WASI, WASIExitError } from '@wasmer/wasi';
 import { WasmFs } from '@wasmer/wasmfs';
 import { unzipSync } from 'fflate';
 import { zipStore } from '../src/runtime/zip-store.js';
 import path from 'path-browserify';
 import { readFile } from 'node:fs/promises';
+import { runWasi } from '../src/runtime/wasi-runner.js';
 
 const graphicsHeader = await readFile(new URL('../src/runtime/graphics.h', import.meta.url), 'utf8');
 const conioHeader = await readFile(new URL('../src/runtime/conio.h', import.meta.url), 'utf8');
@@ -52,34 +52,6 @@ fs.writeSync = (fd, buffer, offset, length, position) => {
   return writeSync(fd, buffer, offset, length, position);
 };
 
-async function runWasi(filePath, args) {
-  const wasi = new WASI({
-    args,
-    env: environment,
-    bindings: {
-      ...WASI.defaultBindings,
-      fs,
-      path
-    },
-    preopens: {
-      '/': '/',
-      '.': environment.PWD
-    }
-  });
-  const binary = fs.readFileSync(filePath);
-  const { instance } = await WebAssembly.instantiate(binary, {
-    wasi_snapshot_preview1: wasi.wasiImport
-  });
-  if (instance.exports.memory) wasi.setMemory(instance.exports.memory);
-  try {
-    await wasi.start(instance);
-    return 0;
-  } catch (error) {
-    if (error instanceof WASIExitError) return error.code || 0;
-    throw error;
-  }
-}
-
 const source = `#include <stdio.h>
 #include <graphics.h>
 
@@ -98,9 +70,9 @@ int main()
 }`;
 
 fs.writeFileSync('/home/wasm/main.c', source);
-const compileCode = await runWasi('/usr/bin/cc', ['/usr/bin/cc', '-o', 'program.wasm', 'main.c']);
+const compileCode = await runWasi('/usr/bin/cc', ['/usr/bin/cc', '-o', 'program.wasm', 'main.c'], { fs, path, environment });
 assert.equal(compileCode, 0, 'C source should compile with the WCC toolchain');
-const runCode = await runWasi('/home/wasm/program.wasm', ['program.wasm']);
+const runCode = await runWasi('/home/wasm/program.wasm', ['program.wasm'], { fs, path, environment });
 assert.equal(runCode, 0, 'compiled C program should run successfully');
 assert.ok(output.includes('DOSYAN_SMOKE_OK'), 'program printf output should reach stdout');
 assert.ok(output.includes('@DOSYAN|INIT'), 'initgraph should emit a graphics event');
@@ -110,6 +82,11 @@ assert.ok(output.includes('@DOSYAN|LINE|10|10|20|20'), 'line should emit its par
 assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event');
 
 console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFixed(0)} KB).`);
+
+
+const workerSource = await readFile(new URL('../src/compiler.worker.js', import.meta.url), 'utf8');
+assert.ok(workerSource.includes("import { runWasi } from './runtime/wasi-runner.js'"), 'browser worker must use the tested WASI runner');
+
 
 
 const generatedBundle = zipStore({
@@ -181,3 +158,12 @@ assert.ok(mobileStyles.includes('env(safe-area-inset-top)'), 'mobile layout must
 assert.ok(!mobileStyles.includes('.dos-menu') && !mobileStyles.includes('.mobile-tabs'), 'phone editor must not use the old desktop menu or editor/output tabs');
 
 console.log('Dosyan mobile editor structure and native-input hooks passed.');
+
+assert.ok(mobileIndex.includes('Dosyan - Yanmar'), 'top bar must show the Dosyan - Yanmar product title');
+assert.ok(mobileIndex.includes('id="shortcut-bar"'), 'editor must include the mobile shortcut strip');
+for (const shortcut of ['shift', 'tab', 'find', 'undo', 'redo', 'up', 'save', 'escape', 'ctrl', 'alt', 'home', 'end', 'left', 'down', 'right']) {
+  assert.ok(mobileIndex.includes(`data-shortcut="${shortcut}"`), `mobile editor shortcut ${shortcut} must be present`);
+}
+for (const handler of ['function undo()', 'function redo()', 'function findNext()', 'function moveCaret(direction)', 'function indentCode(']) {
+  assert.ok(mobileMain.includes(handler), `mobile shortcut handler missing: ${handler}`);
+}

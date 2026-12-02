@@ -1,6 +1,6 @@
 # Dosyan
 
-Dosyan is a phone-first C editor that runs C programs in the browser. Open the site to reach the source editor directly, tap the code to use the phone's normal keyboard, and press Run to compile and execute.
+Dosyan - Yanmar is a phone-first C editor that runs C programs in the browser. Open the site to reach the source editor directly, tap the code to use the phone's normal keyboard, and press Run to compile and execute.
 
 ## What it uses
 
@@ -19,7 +19,7 @@ The worker automatically includes Dosyan's `graphics.h` compatibility header, so
 
 This is not a complete ISO C library, a full Turbo C compiler, or a complete Borland BGI implementation. Standard input such as interactive `scanf()` is not wired to the phone keyboard.
 
-## Graphics compatibility
+## Mobile editor shortcuts\n\nThe shortcut strip is shown while the editor or Find field is focused. It provides: Shift selection mode; Tab indentation (Shift+Tab outdents); Find next; Undo; Redo; Up/Down/Left/Right/Home/End cursor movement; Save; Escape to dismiss the keyboard; and Ctrl/Alt modifier toggles. The editor itself remains a real textarea so normal Android keyboard input and selection continue to work.\n\n## Graphics compatibility
 
 The current header exposes these BGI-style names:
 
@@ -38,7 +38,7 @@ Graphics commands are produced by the running C program and replayed on the canv
 2. Tap the code to bring up the Android/browser keyboard.
 3. Edit the C source. Changes are autosaved in that browser.
 4. Tap Run. Dosyan switches to program output and shows either console text, graphics, or an error.
-5. Use Code to return to the source.
+5. Use Code to return to the source. The two-row shortcut strip above the Android keyboard provides indentation, find, undo/redo, cursor navigation, save, and modifier keys.
 
 The output canvas appears when the program calls `initgraph()`. A console-only program shows its text output instead. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
 

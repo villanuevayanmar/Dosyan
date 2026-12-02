@@ -15,6 +15,10 @@ const highlight = $('#code-highlight');
 const editorView = $('#editor-view');
 const outputView = $('#output-view');
 const continueButton = $('#continue-program');
+const shortcutBar = $('#shortcut-bar');
+const findPanel = $('#find-panel');
+const findInput = $('#find-input');
+const findNextButton = $('#find-next');
 const COLORS = [
   '#000000', '#0000AA', '#00AA00', '#00AAAA', '#AA0000', '#AA00AA', '#AA5500', '#AAAAAA',
   '#555555', '#5555FF', '#55FF55', '#55FFFF', '#FF5555', '#FF55FF', '#FFFF55', '#FFFFFF'
@@ -30,6 +34,12 @@ let outputBuffer = '';
 let playbackQueue = [];
 let playbackActive = false;
 let runTimer = null;
+let shiftHeld = false;
+let ctrlHeld = false;
+let altHeld = false;
+let restoringHistory = false;
+const undoStack = [];
+const redoStack = [];
 
 let currentColor = 15;
 let backgroundColor = 0;
@@ -67,7 +77,7 @@ function renderHighlight() {
     else if (token.trimStart().startsWith('#')) type = 'token-preprocessor';
     else if (KEYWORDS.has(token)) type = 'token-keyword';
     else if (GRAPHICS_CONSTANTS.has(token)) type = 'token-constant';
-    else if (/^\\d/.test(token)) type = 'token-number';
+    else if (/^\d/.test(token)) type = 'token-number';
 
     output.push(`<span class="${type}">${escapeHTML(token)}</span>`);
     cursor = start + token.length;
@@ -455,12 +465,15 @@ function updateRunControls() {
 
 function showOutput() {
   editor.blur();
+  findPanel.hidden = true;
+  shortcutBar.hidden = true;
   editorView.hidden = true;
   outputView.hidden = false;
 }
 
 function showCode() {
   outputView.hidden = true;
+  findPanel.hidden = true;
   editorView.hidden = false;
   requestAnimationFrame(() => editor.focus({ preventScroll: true }));
 }
@@ -480,14 +493,21 @@ function startRun() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   showOutput();
 
-  ensureCompilerWorker();
-  programRunning = true;
-  updateRunControls();
-  setStatus('STARTING C TOOLCHAIN…', 'running');
-  appendConsoleText('Preparing compiler…\\n');
-
-  compilerWorker.postMessage({ type: 'run', source: editor.value });
-  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
+  try {
+    ensureCompilerWorker();
+    programRunning = true;
+    updateRunControls();
+    setStatus('STARTING C TOOLCHAIN…', 'running');
+    appendConsoleText('Preparing compiler…\n');
+    compilerWorker.postMessage({ type: 'run', source: editor.value });
+    runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
+  } catch (error) {
+    programRunning = false;
+    programExitCode = 1;
+    appendConsoleText(`${error?.message || 'Could not start the C compiler.'}\n`, true);
+    setStatus('COMPILER COULD NOT START', 'error');
+    updateRunControls();
+  }
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
@@ -506,17 +526,223 @@ function stopRun(message = 'PROGRAM STOPPED') {
   continueButton.hidden = true;
   updateRunControls();
   setStatus(message, 'ready');
-  appendConsoleText(`${message}\\n`);
+  appendConsoleText(`${message}\n`);
+}
+
+function editorSnapshot() {
+  return {
+    value: editor.value,
+    start: editor.selectionStart,
+    end: editor.selectionEnd,
+    direction: editor.selectionDirection
+  };
+}
+
+function rememberUndo() {
+  if (restoringHistory) return;
+  undoStack.push(editorSnapshot());
+  if (undoStack.length > 250) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function restoreEditorState(state) {
+  restoringHistory = true;
+  editor.value = state.value;
+  editor.setSelectionRange(state.start, state.end, state.direction || 'none');
+  updateEditorMeta();
+  saveSource();
+  restoringHistory = false;
+  editor.focus({ preventScroll: true });
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(editorSnapshot());
+  restoreEditorState(undoStack.pop());
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(editorSnapshot());
+  restoreEditorState(redoStack.pop());
+}
+
+function updateModifierButtons() {
+  for (const [name, active] of [['shift', shiftHeld], ['ctrl', ctrlHeld], ['alt', altHeld]]) {
+    const button = shortcutBar.querySelector(`[data-shortcut="${name}"]`);
+    button?.classList.toggle('active', active);
+    button?.setAttribute('aria-pressed', String(active));
+  }
+}
+
+function replaceSelection(value) {
+  rememberUndo();
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  editor.setRangeText(value, start, end, 'end');
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  editor.focus({ preventScroll: true });
+}
+
+function indentCode(outdent = false) {
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const value = editor.value;
+
+  if (start === end) {
+    if (!outdent) {
+      replaceSelection('    ');
+      return;
+    }
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    const spaces = value.slice(lineStart, start).match(/^ {1,4}/)?.[0];
+    if (spaces) {
+      rememberUndo();
+      editor.setRangeText('', lineStart, lineStart + spaces.length, 'end');
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    editor.focus({ preventScroll: true });
+    return;
+  }
+
+  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const selected = value.slice(lineStart, end);
+  const lines = selected.split('\n');
+  const transformed = lines.map(line => {
+    if (!outdent) return '    ' + line;
+    return line.replace(/^ {1,4}/, '');
+  }).join('\n');
+
+  rememberUndo();
+  const nextEnd = lineStart + transformed.length;
+  editor.setRangeText(transformed, lineStart, end, 'select');
+  editor.setSelectionRange(lineStart, nextEnd);
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  editor.focus({ preventScroll: true });
+}
+
+function wordBoundary(position, direction) {
+  const value = editor.value;
+  if (direction < 0) {
+    let i = position;
+    while (i > 0 && /\s/.test(value[i - 1])) i--;
+    while (i > 0 && /[A-Za-z0-9_]/.test(value[i - 1])) i--;
+    return i;
+  }
+  let i = position;
+  while (i < value.length && /[A-Za-z0-9_]/.test(value[i])) i++;
+  while (i < value.length && /\s/.test(value[i])) i++;
+  return i;
+}
+
+function moveCaret(direction) {
+  const value = editor.value;
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+  const hasSelection = start !== end;
+  const active = hasSelection && editor.selectionDirection === 'backward' ? start : end;
+  const base = !shiftHeld && hasSelection
+    ? (direction === 'left' || direction === 'up' || direction === 'home' ? start : end)
+    : active;
+  let target = base;
+
+  if (direction === 'left') target = (altHeld || ctrlHeld) ? wordBoundary(base, -1) : Math.max(0, base - 1);
+  if (direction === 'right') target = (altHeld || ctrlHeld) ? wordBoundary(base, 1) : Math.min(value.length, base + 1);
+  if (direction === 'home' || (ctrlHeld && direction === 'up')) {
+    target = ctrlHeld ? 0 : value.lastIndexOf('\n', Math.max(0, base - 1)) + 1;
+  }
+  if (direction === 'end' || (ctrlHeld && direction === 'down')) {
+    if (ctrlHeld) target = value.length;
+    else {
+      const lineEnd = value.indexOf('\n', base);
+      target = lineEnd < 0 ? value.length : lineEnd;
+    }
+  }
+  if (direction === 'up' || direction === 'down') {
+    const lineStart = value.lastIndexOf('\n', Math.max(0, base - 1)) + 1;
+    const column = base - lineStart;
+    const lineEnd = value.indexOf('\n', lineStart);
+    const currentEnd = lineEnd < 0 ? value.length : lineEnd;
+    if (direction === 'up' && lineStart > 0) {
+      const previousEnd = lineStart - 1;
+      const previousStart = value.lastIndexOf('\n', Math.max(0, previousEnd - 1)) + 1;
+      target = Math.min(previousStart + column, previousEnd);
+    } else if (direction === 'down' && currentEnd < value.length) {
+      const nextStart = currentEnd + 1;
+      const nextEnd = value.indexOf('\n', nextStart);
+      target = Math.min(nextStart + column, nextEnd < 0 ? value.length : nextEnd);
+    }
+  }
+
+  if (shiftHeld) {
+    const anchor = hasSelection
+      ? (editor.selectionDirection === 'backward' ? end : start)
+      : start;
+    editor.setSelectionRange(anchor, target, target < anchor ? 'backward' : 'forward');
+  } else {
+    editor.setSelectionRange(target, target);
+  }
+  editor.focus({ preventScroll: true });
+  const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+  const line = value.slice(0, target).split('\n').length - 1;
+  const visibleTop = line * lineHeight;
+  if (visibleTop < editor.scrollTop) editor.scrollTop = visibleTop;
+  else if (visibleTop + lineHeight > editor.scrollTop + editor.clientHeight) {
+    editor.scrollTop = visibleTop - editor.clientHeight + lineHeight;
+  }
+  highlight.scrollTop = editor.scrollTop;
+  lineNumbers.scrollTop = editor.scrollTop;
+}
+
+function findNext() {
+  const query = findInput.value;
+  if (!query) return;
+  const value = editor.value;
+  const from = editor.selectionEnd;
+  let index = value.toLowerCase().indexOf(query.toLowerCase(), from);
+  if (index < 0) index = value.toLowerCase().indexOf(query.toLowerCase(), 0);
+  if (index < 0) return;
+  showCode();
+  editor.setSelectionRange(index, index + query.length);
+  const line = value.slice(0, index).split('\n').length - 1;
+  editor.scrollTop = Math.max(0, line * (parseFloat(getComputedStyle(editor).lineHeight) || 24) - editor.clientHeight / 3);
+  highlight.scrollTop = editor.scrollTop;
+  lineNumbers.scrollTop = editor.scrollTop;
+}
+
+function openFind() {
+  findPanel.hidden = false;
+  shortcutBar.hidden = false;
+  findInput.focus({ preventScroll: true });
+  findInput.select();
+}
+
+function closeFind() {
+  findPanel.hidden = true;
+  editor.focus({ preventScroll: true });
 }
 
 editor.value = localStorage.getItem(STORE_KEY) || examples.hello;
 updateEditorMeta();
 saveSource();
 
+editor.addEventListener('beforeinput', event => {
+  if (!restoringHistory && !event.inputType?.startsWith('history')) rememberUndo();
+});
+
 editor.addEventListener('input', () => {
   updateEditorMeta();
   $('#save-state').textContent = 'Unsaved';
   saveSource();
+});
+
+editor.addEventListener('focus', () => {
+  shortcutBar.hidden = false;
+});
+
+editor.addEventListener('blur', event => {
+  if (event.relatedTarget?.closest?.('.shortcut-bar, .find-panel')) return;
+  shortcutBar.hidden = true;
 });
 
 editor.addEventListener('scroll', () => {
@@ -526,14 +752,110 @@ editor.addEventListener('scroll', () => {
 });
 
 editor.addEventListener('keydown', event => {
+  if (ctrlHeld) {
+    const key = event.key.toLowerCase();
+    const actions = {
+      a: () => editor.select(),
+      z: undo,
+      y: redo,
+      f: openFind,
+      s: saveSource,
+      enter: startRun
+    };
+    if (actions[key]) {
+      event.preventDefault();
+      actions[key]();
+      ctrlHeld = false;
+      updateModifierButtons();
+      return;
+    }
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    findPanel.hidden = true;
+    shiftHeld = false;
+    ctrlHeld = false;
+    altHeld = false;
+    editor.blur();
+    shortcutBar.hidden = true;
+    updateModifierButtons();
+    return;
+  }
+
+  const arrows = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowLeft: 'left',
+    ArrowRight: 'right'
+  };
+  if (arrows[event.key] && (shiftHeld || ctrlHeld || altHeld || event.shiftKey || event.ctrlKey || event.altKey)) {
+    event.preventDefault();
+    const oldShift = shiftHeld;
+    const oldCtrl = ctrlHeld;
+    const oldAlt = altHeld;
+    shiftHeld = shiftHeld || event.shiftKey;
+    ctrlHeld = ctrlHeld || event.ctrlKey;
+    altHeld = altHeld || event.altKey;
+    moveCaret(arrows[event.key]);
+    shiftHeld = oldShift;
+    ctrlHeld = oldCtrl;
+    altHeld = oldAlt;
+    updateModifierButtons();
+    return;
+  }
+
   if (event.key === 'Tab') {
     event.preventDefault();
-    const start = editor.selectionStart;
-    const end = editor.selectionEnd;
-    editor.setRangeText('    ', start, end, 'end');
-    editor.dispatchEvent(new Event('input'));
+    indentCode(event.shiftKey || shiftHeld);
   }
 });
+
+shortcutBar.addEventListener('pointerdown', event => {
+  if (event.target.closest('button')) event.preventDefault();
+});
+
+shortcutBar.addEventListener('click', event => {
+  const button = event.target.closest('button[data-shortcut]');
+  if (!button) return;
+  const action = button.dataset.shortcut;
+
+  if (action === 'shift') shiftHeld = !shiftHeld;
+  else if (action === 'ctrl') ctrlHeld = !ctrlHeld;
+  else if (action === 'alt') altHeld = !altHeld;
+  else if (action === 'tab') indentCode(shiftHeld);
+  else if (action === 'find') openFind();
+  else if (action === 'undo') undo();
+  else if (action === 'redo') redo();
+  else if (action === 'save') saveSource();
+  else if (action === 'escape') {
+    findPanel.hidden = true;
+    findInput.blur();
+    shiftHeld = false;
+    ctrlHeld = false;
+    altHeld = false;
+    editor.blur();
+    shortcutBar.hidden = true;
+  } else if (action === 'up' || action === 'down' || action === 'left' || action === 'right' || action === 'home' || action === 'end') {
+    moveCaret(action);
+  }
+
+  if (action !== 'find' && action !== 'escape') editor.focus({ preventScroll: true });
+  updateModifierButtons();
+});
+
+findNextButton.addEventListener('click', findNext);
+findInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    findNext();
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeFind();
+  }
+});
+$('#find-close').addEventListener('click', closeFind);
 
 runButton.addEventListener('click', startRun);
 stopButton.addEventListener('click', () => stopRun());
