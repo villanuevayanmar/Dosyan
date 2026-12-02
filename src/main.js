@@ -5,16 +5,16 @@ const $ = selector => document.querySelector(selector);
 const editor = $('#code-editor');
 const lineNumbers = $('#line-numbers');
 const lineCount = $('#line-count');
-const consoleOutput = $('#console-output');
 const canvas = $('#graphics-canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const runButton = $('#run-button');
-const stopButton = $('#stop-button');
 const runStatus = $('#run-status');
 const highlight = $('#code-highlight');
 const editorView = $('#editor-view');
 const outputView = $('#output-view');
-const continueButton = $('#continue-program');
+const appShell = $('#app');
+const backButton = $('#back-to-code');
+const themeColor = $('meta[name="theme-color"]');
 const shortcutBar = $('#shortcut-bar');
 const findPanel = $('#find-panel');
 const findInput = $('#find-input');
@@ -34,6 +34,10 @@ let outputBuffer = '';
 let playbackQueue = [];
 let playbackActive = false;
 let runTimer = null;
+let backRevealTimer = null;
+let outputTextCursor = { x: 10, y: 10 };
+const OUTPUT_TEXT_LINE_HEIGHT = 20;
+const OUTPUT_BACK_DELAY = 10000;
 let shiftHeld = false;
 let ctrlHeld = false;
 let altHeld = false;
@@ -50,6 +54,7 @@ let lineWidth = 1;
 let viewport = { left: 0, top: 0, right: 639, bottom: 479, clip: 1 };
 
 function setStatus(text, state = 'ready') {
+  if (!runStatus) return;
   runStatus.innerHTML = `<span class="status-dot ${state}"></span><span>${text}</span>`;
 }
 
@@ -103,16 +108,44 @@ function saveSource() {
   }
 }
 
-function appendConsoleText(text, isError = false) {
+function appendOutputText(text, isError = false) {
   if (!text) return;
-  if (consoleOutput.textContent === 'Dosyan C/BGI lab ready.\nCompiler loads when you press RUN.') {
-    consoleOutput.textContent = '';
+
+  ctx.save();
+  ctx.fillStyle = isError ? '#ff7777' : '#ffffff';
+  ctx.font = '16px "Courier New", monospace';
+  ctx.textBaseline = 'top';
+
+  for (const character of text) {
+    if (character === '\r') {
+      outputTextCursor.x = 10;
+      continue;
+    }
+    if (character === '\n') {
+      outputTextCursor.x = 10;
+      outputTextCursor.y += OUTPUT_TEXT_LINE_HEIGHT;
+      continue;
+    }
+    if (character === '\t') {
+      const tabWidth = ctx.measureText(' ').width * 4;
+      outputTextCursor.x = 10 + (Math.floor((outputTextCursor.x - 10) / tabWidth) + 1) * tabWidth;
+      continue;
+    }
+    if (character === '\b') {
+      outputTextCursor.x = Math.max(10, outputTextCursor.x - ctx.measureText(' ').width);
+      continue;
+    }
+
+    const width = ctx.measureText(character).width;
+    if (outputTextCursor.x + width > canvas.width - 10) {
+      outputTextCursor.x = 10;
+      outputTextCursor.y += OUTPUT_TEXT_LINE_HEIGHT;
+    }
+    ctx.fillText(character, outputTextCursor.x, outputTextCursor.y);
+    outputTextCursor.x += width;
   }
-  const node = document.createElement('span');
-  if (isError) node.className = 'console-error';
-  node.textContent = text;
-  consoleOutput.append(node);
-  consoleOutput.scrollTop = consoleOutput.scrollHeight;
+
+  ctx.restore();
 }
 
 function color(index) {
@@ -160,6 +193,7 @@ function draw(method, args = []) {
     lineWidth = 1;
     ctx.fillStyle = color(backgroundColor);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    outputTextCursor = { x: 10, y: 10 };
     canvas.hidden = false;
     return;
   }
@@ -185,6 +219,7 @@ function draw(method, args = []) {
       viewport.bottom - viewport.top + 1
     );
     ctx.restore();
+    outputTextCursor = { x: 10, y: 10 };
     return;
   }
 
@@ -338,20 +373,21 @@ async function drainPlaybackQueue() {
 
   while (playbackQueue.length) {
     const action = playbackQueue.shift();
-    if (action.method === 'GETCH') {
+    if (action.method === 'TEXT') {
+      appendOutputText(action.text, action.isError);
+    } else if (action.method === 'GETCH') {
       waitingForKey = true;
-      continueButton.hidden = false;
-      setStatus('PAUSED', 'waiting');
       updateRunControls();
       await new Promise(resolve => { keyResume = resolve; });
-      continueButton.hidden = true;
       waitingForKey = false;
       keyResume = null;
     } else if (action.method === 'DELAY') {
       const duration = Math.max(0, Math.min(2000, Number(action.args[0]) || 0));
       if (duration) await new Promise(resolve => setTimeout(resolve, duration));
     } else if (action.method === 'CLRCONSOLE') {
-      consoleOutput.textContent = '';
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      outputTextCursor = { x: 10, y: 10 };
     } else {
       draw(action.method, action.args);
     }
@@ -362,15 +398,11 @@ async function drainPlaybackQueue() {
 
   playbackActive = false;
   updateRunControls();
-  if (!programRunning) {
-    if (programExitCode !== 0) setStatus(`PROGRAM EXITED WITH CODE ${programExitCode}`, 'error');
-    else setStatus('PROGRAM FINISHED');
-  }
+  if (!programRunning && programExitCode !== 0) setStatus(`PROGRAM EXITED WITH CODE ${programExitCode}`, 'error');
 }
 
 function resumePlayback() {
   if (!waitingForKey || !keyResume) return;
-  continueButton.hidden = true;
   waitingForKey = false;
   keyResume();
 }
@@ -381,24 +413,24 @@ function consumeOutput(text, isError = false, final = false) {
     const start = outputBuffer.indexOf('\x1e');
     if (start < 0) {
       if (final) {
-        appendConsoleText(outputBuffer, isError);
+        enqueueAction({ method: 'TEXT', text: outputBuffer, isError });
         outputBuffer = '';
       } else if (outputBuffer.length > 0) {
-        appendConsoleText(outputBuffer, isError);
+        enqueueAction({ method: 'TEXT', text: outputBuffer, isError });
         outputBuffer = '';
       }
       break;
     }
 
     if (start > 0) {
-      appendConsoleText(outputBuffer.slice(0, start), isError);
+      enqueueAction({ method: 'TEXT', text: outputBuffer.slice(0, start), isError });
       outputBuffer = outputBuffer.slice(start);
     }
 
     const end = outputBuffer.indexOf('\x1f', 1);
     if (end < 0) {
       if (final) {
-        appendConsoleText(outputBuffer, isError);
+        enqueueAction({ method: 'TEXT', text: outputBuffer, isError });
         outputBuffer = '';
       }
       break;
@@ -407,7 +439,7 @@ function consumeOutput(text, isError = false, final = false) {
     const marker = outputBuffer.slice(1, end);
     const action = markerToAction(marker);
     if (action) enqueueAction(action);
-    else appendConsoleText(outputBuffer.slice(0, end + 1), isError);
+    else appendOutputText(outputBuffer.slice(0, end + 1), isError);
 
     outputBuffer = outputBuffer.slice(end + 1);
     if (outputBuffer.startsWith('\n')) outputBuffer = outputBuffer.slice(1);
@@ -438,7 +470,7 @@ function ensureCompilerWorker() {
     }
     if (data.type === 'error') {
       clearTimeout(runTimer);
-      appendConsoleText(`${data.message}\n`, true);
+      appendOutputText(`${data.message}\n`, true);
       programRunning = false;
       programExitCode = 1;
       setStatus('COMPILER / RUNTIME ERROR', 'error');
@@ -447,7 +479,7 @@ function ensureCompilerWorker() {
   };
   compilerWorker.onerror = event => {
     clearTimeout(runTimer);
-    appendConsoleText(`${event.message || 'Compiler worker failed.'}\n`, true);
+    appendOutputText(`${event.message || 'Compiler worker failed.'}\n`, true);
     programRunning = false;
     programExitCode = 1;
     setStatus('WORKER ERROR', 'error');
@@ -458,9 +490,7 @@ function ensureCompilerWorker() {
 }
 
 function updateRunControls() {
-  const busy = programRunning || playbackActive || waitingForKey;
-  runButton.hidden = busy;
-  stopButton.hidden = !busy;
+  runButton.hidden = programRunning || playbackActive || waitingForKey;
 }
 
 function showOutput() {
@@ -469,43 +499,54 @@ function showOutput() {
   shortcutBar.hidden = true;
   editorView.hidden = true;
   outputView.hidden = false;
+  appShell.classList.add('output-mode');
+  themeColor?.setAttribute('content', '#000000');
 }
 
 function showCode() {
+  appShell.classList.remove('output-mode');
+  themeColor?.setAttribute('content', '#202326');
   outputView.hidden = true;
+  canvas.hidden = true;
   findPanel.hidden = true;
   editorView.hidden = false;
   requestAnimationFrame(() => editor.focus({ preventScroll: true }));
 }
 
+function scheduleBackButton() {
+  clearTimeout(backRevealTimer);
+  backButton.hidden = true;
+  backRevealTimer = setTimeout(() => {
+    backButton.hidden = false;
+  }, OUTPUT_BACK_DELAY);
+}
+
 function startRun() {
-  if (programRunning || playbackActive) return;
+  if (programRunning || playbackActive || waitingForKey) return;
 
   saveSource();
-  consoleOutput.textContent = '';
   outputBuffer = '';
   playbackQueue = [];
   programExitCode = 0;
-  continueButton.hidden = true;
-  canvas.hidden = true;
-
+  canvas.width = 640;
+  canvas.height = 480;
+  canvas.hidden = false;
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  outputTextCursor = { x: 10, y: 10 };
   showOutput();
+  scheduleBackButton();
 
   try {
     ensureCompilerWorker();
     programRunning = true;
     updateRunControls();
-    setStatus('STARTING C TOOLCHAIN…', 'running');
-    appendConsoleText('Preparing compiler…\n');
     compilerWorker.postMessage({ type: 'run', source: editor.value });
     runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
   } catch (error) {
     programRunning = false;
     programExitCode = 1;
-    appendConsoleText(`${error?.message || 'Could not start the C compiler.'}\n`, true);
-    setStatus('COMPILER COULD NOT START', 'error');
+    enqueueAction({ method: 'TEXT', text: `${error?.message || 'Could not start the C compiler.'}\n`, isError: true });
     updateRunControls();
   }
 }
@@ -523,10 +564,23 @@ function stopRun(message = 'PROGRAM STOPPED') {
   waitingForKey = false;
   if (keyResume) keyResume();
   keyResume = null;
-  continueButton.hidden = true;
   updateRunControls();
-  setStatus(message, 'ready');
-  appendConsoleText(`${message}\n`);
+  if (message) enqueueAction({ method: 'TEXT', text: `${message}\n`, isError: true });
+}
+
+function returnToEditor() {
+  clearTimeout(runTimer);
+  clearTimeout(backRevealTimer);
+  compilerWorker?.terminate();
+  compilerWorker = null;
+  programRunning = false;
+  playbackQueue = [];
+  playbackActive = false;
+  waitingForKey = false;
+  if (keyResume) keyResume();
+  keyResume = null;
+  updateRunControls();
+  showCode();
 }
 
 function editorSnapshot() {
@@ -858,9 +912,12 @@ findInput.addEventListener('keydown', event => {
 $('#find-close').addEventListener('click', closeFind);
 
 runButton.addEventListener('click', startRun);
-stopButton.addEventListener('click', () => stopRun());
-$('#back-to-code').addEventListener('click', showCode);
-continueButton.addEventListener('click', resumePlayback);
+backButton.addEventListener('click', returnToEditor);
+outputView.addEventListener('pointerdown', event => {
+  if (!waitingForKey || event.target.closest('#back-to-code')) return;
+  event.preventDefault();
+  resumePlayback();
+});
 
 document.addEventListener('keydown', event => {
   if (waitingForKey && event.target !== editor) {

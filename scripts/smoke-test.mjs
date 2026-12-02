@@ -167,3 +167,15 @@ for (const shortcut of ['shift', 'tab', 'find', 'undo', 'redo', 'up', 'save', 'e
 for (const handler of ['function undo()', 'function redo()', 'function findNext()', 'function moveCaret(direction)', 'function indentCode(']) {
   assert.ok(mobileMain.includes(handler), `mobile shortcut handler missing: ${handler}`);
 }
+
+
+assert.ok(mobileIndex.includes('id="back-to-code"'), 'output screen must have a back control');
+assert.ok(!mobileIndex.includes('id="console-output"'), 'stdio must not use a separate console pane');
+assert.ok(!mobileIndex.includes('id="run-status"'), 'output screen must not show compiler status text');
+assert.ok(!mobileIndex.includes('id="continue-program"'), 'getch must not require a separate Continue button');
+assert.ok(mobileMain.includes('function appendOutputText('), 'stdio must render into the graphics canvas');
+assert.ok(mobileMain.includes('ctx.fillText(character, outputTextCursor.x, outputTextCursor.y)'), 'stdio text must be drawn on the shared canvas');
+assert.ok(mobileMain.includes('const OUTPUT_BACK_DELAY = 10000'), 'back control must be delayed by ten seconds');
+assert.ok(mobileMain.includes("outputView.addEventListener('pointerdown'"), 'tapping the output must resume getch');
+assert.ok(mobileMain.includes("appShell.classList.add('output-mode')"), 'Run must switch to full-screen output mode');
+assert.ok(mobileMain.includes("action.method === 'TEXT'"), 'stdio chunks must be queued with graphics output');

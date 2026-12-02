@@ -16,9 +16,6 @@
         <span class="save-state" id="save-state" aria-live="polite">Saved</span>
       </div>
       <div class="top-actions">
-        <button class="stop-button" id="stop-button" type="button" aria-label="Stop program" title="Stop" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
-        </button>
         <button class="run-button" id="run-button" type="button" aria-label="Run program" title="Run">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
         </button>
@@ -44,18 +41,10 @@
       </section>
 
       <section class="output-view" id="output-view" aria-label="Program output" hidden>
-        <div class="output-toolbar">
-          <span>OUTPUT</span>
-          <button id="back-to-code" type="button">‹ Code</button>
-        </div>
-        <div class="output-body">
-          <canvas id="graphics-canvas" width="640" height="480" aria-label="C graphics output" hidden></canvas>
-          <div class="run-status" id="run-status" role="status" aria-live="polite">
-            <span class="status-dot ready"></span><span>READY</span>
-          </div>
-          <pre id="console-output" aria-live="polite"></pre>
-          <button class="continue-button" id="continue-program" type="button" hidden>Continue</button>
-        </div>
+        <canvas id="graphics-canvas" width="640" height="480" aria-label="Program output" hidden></canvas>
+        <button class="back-button" id="back-to-code" type="button" aria-label="Back to code" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
       </section>
     </main>
 
