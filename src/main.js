@@ -439,7 +439,7 @@ function consumeOutput(text, isError = false, final = false) {
     const marker = outputBuffer.slice(1, end);
     const action = markerToAction(marker);
     if (action) enqueueAction(action);
-    else appendOutputText(outputBuffer.slice(0, end + 1), isError);
+    else enqueueAction({ method: 'TEXT', text: outputBuffer.slice(0, end + 1), isError });
 
     outputBuffer = outputBuffer.slice(end + 1);
     if (outputBuffer.startsWith('\n')) outputBuffer = outputBuffer.slice(1);
@@ -470,7 +470,7 @@ function ensureCompilerWorker() {
     }
     if (data.type === 'error') {
       clearTimeout(runTimer);
-      appendOutputText(`${data.message}\n`, true);
+      enqueueAction({ method: 'TEXT', text: `${data.message}\n`, isError: true });
       programRunning = false;
       programExitCode = 1;
       setStatus('COMPILER / RUNTIME ERROR', 'error');
@@ -479,7 +479,7 @@ function ensureCompilerWorker() {
   };
   compilerWorker.onerror = event => {
     clearTimeout(runTimer);
-    appendOutputText(`${event.message || 'Compiler worker failed.'}\n`, true);
+    enqueueAction({ method: 'TEXT', text: `${event.message || 'Compiler worker failed.'}\n`, isError: true });
     programRunning = false;
     programExitCode = 1;
     setStatus('WORKER ERROR', 'error');

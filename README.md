@@ -37,8 +37,8 @@ Graphics commands are produced by the running C program and replayed on the canv
 1. Open Dosyan; the editor is the first screen.
 2. Tap the code to bring up the Android/browser keyboard.
 3. Edit the C source. Changes are autosaved in that browser.
-4. Tap Run. Dosyan switches to program output and shows either console text, graphics, or an error.
-5. Use Code to return to the source. The two-row shortcut strip above the Android keyboard provides indentation, find, undo/redo, cursor navigation, save, and modifier keys.
+4. Tap Run. The editor switches to one full-screen black output surface. `printf()` text and BGI graphics appear together on the same screen.
+5. `getch()` pauses the output until you tap anywhere. The Back control appears after 10 seconds.
 
 The output canvas appears when the program calls `initgraph()`. A console-only program shows its text output instead. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
 
