@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { WASI, WASIExitError } from '@wasmer/wasi';
 import { WasmFs } from '@wasmer/wasmfs';
 import { unzipSync } from 'fflate';
 import { zipStore } from '../src/runtime/zip-store.js';

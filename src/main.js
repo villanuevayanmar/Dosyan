@@ -473,6 +473,7 @@ function showOutput() {
 
 function showCode() {
   outputView.hidden = true;
+  findPanel.hidden = true;
   editorView.hidden = false;
   requestAnimationFrame(() => editor.focus({ preventScroll: true }));
 }
@@ -525,7 +526,7 @@ function stopRun(message = 'PROGRAM STOPPED') {
   continueButton.hidden = true;
   updateRunControls();
   setStatus(message, 'ready');
-  appendConsoleText(`${message}\\n`);
+  appendConsoleText(`${message}\n`);
 }
 
 function editorSnapshot() {
@@ -568,7 +569,9 @@ function redo() {
 
 function updateModifierButtons() {
   for (const [name, active] of [['shift', shiftHeld], ['ctrl', ctrlHeld], ['alt', altHeld]]) {
-    shortcutBar.querySelector(`[data-shortcut="${name}"]`)?.classList.toggle('active', active);
+    const button = shortcutBar.querySelector(`[data-shortcut="${name}"]`);
+    button?.classList.toggle('active', active);
+    button?.setAttribute('aria-pressed', String(active));
   }
 }
 
@@ -827,6 +830,7 @@ shortcutBar.addEventListener('click', event => {
   else if (action === 'save') saveSource();
   else if (action === 'escape') {
     findPanel.hidden = true;
+    findInput.blur();
     shiftHeld = false;
     ctrlHeld = false;
     altHeld = false;
@@ -836,6 +840,7 @@ shortcutBar.addEventListener('click', event => {
     moveCaret(action);
   }
 
+  if (action !== 'find' && action !== 'escape') editor.focus({ preventScroll: true });
   updateModifierButtons();
 });
 
