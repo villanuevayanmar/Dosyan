@@ -32,7 +32,7 @@ The current header exposes these BGI-style names:
 
 These names do not all have full Borland semantics. In particular, `getpixel()` currently returns 0, `kbhit()` returns 0, and `graphresult()` always returns `grOk`. `getch()` and `getche()` pause the browser's graphics-event playback at the point where the marker is processed; they do not provide true interactive character input to the C program. Fill patterns are currently simplified by the renderer rather than matching every BGI hatch pattern. Do not assume unsupported BGI functions are available.
 
-Graphics commands are produced by the running C program and replayed on the canvas. Calls to `delay()` pace that playback, which supports finite animation loops such as moving shapes. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
+Graphics commands are flushed by the compatibility header and replayed one visible drawing operation per display frame, so loops appear as animations. Calls to `delay()` add their requested pause between operations. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
 
 ## Editing and running
 
