@@ -465,6 +465,8 @@ function updateRunControls() {
 
 function showOutput() {
   editor.blur();
+  findPanel.hidden = true;
+  shortcutBar.hidden = true;
   editorView.hidden = true;
   outputView.hidden = false;
 }
@@ -490,14 +492,21 @@ function startRun() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   showOutput();
 
-  ensureCompilerWorker();
-  programRunning = true;
-  updateRunControls();
-  setStatus('STARTING C TOOLCHAIN…', 'running');
-  appendConsoleText('Preparing compiler…\\n');
-
-  compilerWorker.postMessage({ type: 'run', source: editor.value });
-  runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
+  try {
+    ensureCompilerWorker();
+    programRunning = true;
+    updateRunControls();
+    setStatus('STARTING C TOOLCHAIN…', 'running');
+    appendConsoleText('Preparing compiler…\n');
+    compilerWorker.postMessage({ type: 'run', source: editor.value });
+    runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
+  } catch (error) {
+    programRunning = false;
+    programExitCode = 1;
+    appendConsoleText(`${error?.message || 'Could not start the C compiler.'}\n`, true);
+    setStatus('COMPILER COULD NOT START', 'error');
+    updateRunControls();
+  }
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
@@ -628,13 +637,14 @@ function moveCaret(direction) {
   const start = editor.selectionStart;
   const end = editor.selectionEnd;
   const hasSelection = start !== end;
+  const active = hasSelection && editor.selectionDirection === 'backward' ? start : end;
   const base = !shiftHeld && hasSelection
     ? (direction === 'left' || direction === 'up' || direction === 'home' ? start : end)
-    : end;
+    : active;
   let target = base;
 
-  if (direction === 'left') target = altHeld ? wordBoundary(base, -1) : Math.max(0, base - 1);
-  if (direction === 'right') target = altHeld ? wordBoundary(base, 1) : Math.min(value.length, base + 1);
+  if (direction === 'left') target = (altHeld || ctrlHeld) ? wordBoundary(base, -1) : Math.max(0, base - 1);
+  if (direction === 'right') target = (altHeld || ctrlHeld) ? wordBoundary(base, 1) : Math.min(value.length, base + 1);
   if (direction === 'home' || (ctrlHeld && direction === 'up')) {
     target = ctrlHeld ? 0 : value.lastIndexOf('\n', Math.max(0, base - 1)) + 1;
   }
@@ -662,7 +672,9 @@ function moveCaret(direction) {
   }
 
   if (shiftHeld) {
-    const anchor = editor.selectionDirection === 'backward' ? start : start;
+    const anchor = hasSelection
+      ? (editor.selectionDirection === 'backward' ? end : start)
+      : start;
     editor.setSelectionRange(anchor, target, target < anchor ? 'backward' : 'forward');
   } else {
     editor.setSelectionRange(target, target);
@@ -754,6 +766,40 @@ editor.addEventListener('keydown', event => {
       updateModifierButtons();
       return;
     }
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    findPanel.hidden = true;
+    shiftHeld = false;
+    ctrlHeld = false;
+    altHeld = false;
+    editor.blur();
+    shortcutBar.hidden = true;
+    updateModifierButtons();
+    return;
+  }
+
+  const arrows = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowLeft: 'left',
+    ArrowRight: 'right'
+  };
+  if (arrows[event.key] && (shiftHeld || ctrlHeld || altHeld || event.shiftKey || event.ctrlKey || event.altKey)) {
+    event.preventDefault();
+    const oldShift = shiftHeld;
+    const oldCtrl = ctrlHeld;
+    const oldAlt = altHeld;
+    shiftHeld = shiftHeld || event.shiftKey;
+    ctrlHeld = ctrlHeld || event.ctrlKey;
+    altHeld = altHeld || event.altKey;
+    moveCaret(arrows[event.key]);
+    shiftHeld = oldShift;
+    ctrlHeld = oldCtrl;
+    altHeld = oldAlt;
+    updateModifierButtons();
+    return;
   }
 
   if (event.key === 'Tab') {

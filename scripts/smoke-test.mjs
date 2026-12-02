@@ -5,6 +5,7 @@ import { unzipSync } from 'fflate';
 import { zipStore } from '../src/runtime/zip-store.js';
 import path from 'path-browserify';
 import { readFile } from 'node:fs/promises';
+import { runWasi } from '../src/runtime/wasi-runner.js';
 
 const graphicsHeader = await readFile(new URL('../src/runtime/graphics.h', import.meta.url), 'utf8');
 const conioHeader = await readFile(new URL('../src/runtime/conio.h', import.meta.url), 'utf8');
@@ -52,34 +53,6 @@ fs.writeSync = (fd, buffer, offset, length, position) => {
   return writeSync(fd, buffer, offset, length, position);
 };
 
-async function runWasi(filePath, args) {
-  const wasi = new WASI({
-    args,
-    env: environment,
-    bindings: {
-      ...WASI.defaultBindings,
-      fs,
-      path
-    },
-    preopens: {
-      '/': '/',
-      '.': environment.PWD
-    }
-  });
-  const binary = fs.readFileSync(filePath);
-  const { instance } = await WebAssembly.instantiate(binary, {
-    wasi_snapshot_preview1: wasi.wasiImport
-  });
-  if (instance.exports.memory) wasi.setMemory(instance.exports.memory);
-  try {
-    await wasi.start(instance);
-    return 0;
-  } catch (error) {
-    if (error instanceof WASIExitError) return error.code || 0;
-    throw error;
-  }
-}
-
 const source = `#include <stdio.h>
 #include <graphics.h>
 
@@ -98,9 +71,9 @@ int main()
 }`;
 
 fs.writeFileSync('/home/wasm/main.c', source);
-const compileCode = await runWasi('/usr/bin/cc', ['/usr/bin/cc', '-o', 'program.wasm', 'main.c']);
+const compileCode = await runWasi('/usr/bin/cc', ['/usr/bin/cc', '-o', 'program.wasm', 'main.c'], { fs, path, environment });
 assert.equal(compileCode, 0, 'C source should compile with the WCC toolchain');
-const runCode = await runWasi('/home/wasm/program.wasm', ['program.wasm']);
+const runCode = await runWasi('/home/wasm/program.wasm', ['program.wasm'], { fs, path, environment });
 assert.equal(runCode, 0, 'compiled C program should run successfully');
 assert.ok(output.includes('DOSYAN_SMOKE_OK'), 'program printf output should reach stdout');
 assert.ok(output.includes('@DOSYAN|INIT'), 'initgraph should emit a graphics event');
@@ -113,7 +86,7 @@ console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFix
 
 
 const workerSource = await readFile(new URL('../src/compiler.worker.js', import.meta.url), 'utf8');
-assert.ok(workerSource.includes('wasi_snapshot_preview1: wasi.wasiImport'), 'browser worker must provide the WASI preview1 import namespace used by the compiler');
+assert.ok(workerSource.includes("import { runWasi } from './runtime/wasi-runner.js'"), 'browser worker must use the tested WASI runner');
 
 
 
