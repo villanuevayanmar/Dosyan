@@ -1,51 +1,54 @@
-# DOSYAN — DOS C programming workspace
+# Dosyan
 
-DOSYAN opens directly into a DOS environment in the browser. The emulator starts a DOS text editor with C syntax highlighting; the editor's function-key shortcuts compile and run C programs inside DOSBox.
+Dosyan is a phone-first C editor that runs C programs in the browser. Open the site to reach the source editor directly, tap the code to use the phone's normal keyboard, and press Run to compile and execute.
 
-## Start coding
+## What it uses
 
-Open the website. DOSBox mounts its virtual C drive and opens `MAIN.C` in DWED automatically.
+- **Editor:** Native HTML textarea with line numbers and syntax highlighting. Typing uses the device's browser keyboard; there is no simulated PC keyboard.
+- **Compiler:** The WCC browser toolchain, compiled to WebAssembly and executed in a Web Worker.
+- **Graphics:** A canvas renderer driven by graphics events emitted from the C program through Dosyan's `graphics.h` compatibility header.
+- **Storage:** Source code is autosaved in the current browser's local storage. It is not synced across devices.
 
-| Key | Action |
-|---|---|
-| F2 | Save the current file |
-| F3 | Open or create a file |
-| F5 | Show DOSYAN help |
-| F8 | Compile, assemble, and link `MAIN.C` |
-| F9 | Build and run `MAIN.EXE` |
+The compiler toolchain is fetched from the existing `/wccfiles.zip` route on first use. An internet connection is needed to load the site and that toolchain. There is no paid compiler API, database, or paid hosting dependency.
 
-On phones, use the js-dos virtual keyboard button to type. The DOSYAN touch controls provide F2, F3, F5, F8, and F9 directly.
+## Supported C workflow
 
-## Included DOS toolchain
+The bundled toolchain supports a useful subset of C and includes `stdio.h`. The browser smoke test compiles and runs a program using `printf` and checks that graphics events are emitted.
 
-- **DOS emulator:** js-dos v7 / DOSBox.
-- **Editor:** DWED, a small DOS text editor with C syntax highlighting.
-- **Compiler:** Small-C 2.5 for 16-bit DOS.
-- **Assembler and linker:** Small-Assembler and YLink.
-- **C library:** the Small-C `STDIO.H` header and `CLIB.LIB` runtime.
-- **Console header:** DOSYAN's BIOS-based `CONIO.H` provides `getch`, `getche`, `kbhit`, and `clrscr`.
+The worker automatically includes Dosyan's `graphics.h` compatibility header, so the beginner examples can call `clrscr()` and `getch()` without adding a separate `conio.h` include. Those calls are compatibility shims, not standard C functions.
 
-The Small-C header declares a set of input/output, file, string, and character functions. The `STDLIB.H`, `STRING.H`, and `CTYPE.H` headers route to those declarations. They are not complete ISO C library implementations.
+This is not a complete ISO C library, a full Turbo C compiler, or a complete Borland BGI implementation. Standard input such as interactive `scanf()` is not wired to the phone keyboard.
 
-## Important compatibility limits
+## Graphics compatibility
 
-This is a lightweight DOS C environment, **not Borland Turbo C**. DWED is the editor, not the original Turbo C IDE. Small-C supports a subset of C and targets 16-bit DOS; it is not a drop-in replacement for Turbo C.
+The current header exposes these BGI-style names:
 
-The original Borland `graphics.h` and BGI driver files are not included. Programs using the school's BGI library cannot compile in this interim environment yet. A full `math.h` library is not included either.
+- Setup and screen: `initgraph`, `closegraph`, `restorecrtmode`, `cleardevice`, `clearviewport`, `clrscr`
+- Colors and drawing state: `setcolor`, `getcolor`, `setbkcolor`, `getbkcolor`, `setfillstyle`, `setlinestyle`, `setviewport`
+- Primitives: `line`, `rectangle`, `circle`, `ellipse`, `arc`, `putpixel`, `outtextxy`, `bar`, `bar3d`, `fillellipse`, `pieslice`, `sector`, `drawpoly`, `fillpoly`
+- Queries and timing: `getmaxx`, `getmaxy`, `getmaxcolor`, `graphresult`, `grapherrormsg`, `delay`, `getch`, `getche`, `kbhit`, `getpixel`
 
-The previous WCC-based browser graphics practice lab is still available at [`/bgi-lab.html`](/bgi-lab.html). It uses a separate compatibility renderer and should not be confused with the DOSBox workspace.
+These names do not all have full Borland semantics. In particular, `getpixel()` currently returns 0, `kbhit()` returns 0, and `graphresult()` always returns `grOk`. `getch()` and `getche()` pause the browser's graphics-event playback at the point where the marker is processed; they do not provide true interactive character input to the C program. Fill patterns are currently simplified by the renderer rather than matching every BGI hatch pattern. Do not assume unsupported BGI functions are available.
 
-## Files and persistence
+Graphics commands are produced by the running C program and replayed on the canvas. Calls to `delay()` pace that playback, which supports finite animation loops such as moving shapes. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
 
-The editor and compiler files are loaded as small, separate assets through same-origin Vercel routes. The js-dos runtime is also routed through the Dosyan domain so its worker assets do not hit the browser's cross-origin worker restriction.
+## Editing and running
 
-DOS file changes are saved locally in the browser's IndexedDB. They remain on that browser and can be cleared by browser storage management; they are not synced between devices.
+1. Open Dosyan; the editor is the first screen.
+2. Tap the code to bring up the Android/browser keyboard.
+3. Edit the C source. Changes are autosaved in that browser.
+4. Tap Run. Dosyan switches to program output and shows either console text, graphics, or an error.
+5. Use Code to return to the source.
 
-An internet connection is required to load the emulator runtime and toolchain files. No database, paid API, or paid hosting service is required by this workspace.
+The output canvas appears when the program calls `initgraph()`. A console-only program shows its text output instead. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
+
+## Legacy DOSBox workspace
+
+The earlier js-dos/DOSBox and DWED experiment remains available at `/dosbox.html`. It is not the default experience. It requires a larger browser runtime and uses DOS-style controls, so it is not the recommended phone-first editor.
 
 ## Development
 
-Requirements: Node.js 22+ and npm.
+Requires Node.js 22+ and npm.
 
 ```sh
 npm install
@@ -54,16 +57,8 @@ npm test
 npm run build
 ```
 
-The main smoke test verifies the existing WCC compatibility lab and DOS workspace setup.
+`npm test` loads the browser toolchain, compiles and runs a C smoke program, checks graphics event output, and verifies the legacy DOSBox bundle wiring.
 
-To run the real 16-bit Small-C integration test locally, install DOSBox, then run:
+The optional `npm run test:dos` runs the older 16-bit Small-C/DOSBox integration test. It needs DOSBox installed locally. It is not part of the standard CI check because that legacy headless DOSBox run currently times out in the hosted runner.
 
-```sh
-npm run test:dos
-```
-
-That headless test compiles and runs a DOS C program using `stdio.h`, file operations, memory allocation, string functions, character checks, and the DOSYAN `conio.h` header. Interactive keyboard input such as `scanf()` still needs a separate test in a browser session.
-
-## Third-party software
-
-See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the source repositories, attribution, and license notices for js-dos, DWED, Small-C, and YLink.
+See `THIRD_PARTY_NOTICES.md` for bundled and referenced software notices.

@@ -162,3 +162,22 @@ assert.ok(!dosboxSource.includes('fsChanges'), 'The v7 runtime must not use the 
 
 console.log('DOSBox bundle creation, startup, mobile controls, and persistence checks passed.');
 
+
+
+const mobileIndex = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const mobileStyles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
+const mobileMain = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.ok(mobileIndex.includes('id="code-editor"'), 'homepage must open to the real code editor');
+assert.ok(mobileIndex.includes('id="run-button"'), 'homepage must provide a Run control');
+assert.ok(mobileIndex.includes('id="code-highlight"'), 'homepage must include the syntax highlighting layer');
+assert.ok(mobileIndex.includes('id="line-numbers"'), 'homepage must include line numbers');
+assert.ok(mobileIndex.includes('id="output-view"'), 'homepage must include a program output view');
+assert.ok(!mobileIndex.includes('dosbox-player') && !mobileIndex.includes('F1'), 'homepage must not start the DOSBox or show PC function keys');
+assert.ok(!mobileIndex.includes('virtual-keyboard'), 'homepage must not embed a simulated keyboard');
+assert.ok(mobileMain.includes('window.visualViewport'), 'mobile layout must track the browser viewport when the keyboard opens');
+assert.ok(mobileMain.includes('editor.focus({ preventScroll: true })'), 'returning to code must focus the real editor');
+assert.ok(mobileStyles.includes('caret-color:'), 'native textarea caret must remain visible');
+assert.ok(mobileStyles.includes('env(safe-area-inset-top)'), 'mobile layout must respect the top safe area');
+assert.ok(!mobileStyles.includes('.dos-menu') && !mobileStyles.includes('.mobile-tabs'), 'phone editor must not use the old desktop menu or editor/output tabs');
+
+console.log('Dosyan mobile editor structure and native-input hooks passed.');
