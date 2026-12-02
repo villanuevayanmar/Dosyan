@@ -19,7 +19,9 @@ The worker automatically includes Dosyan's `graphics.h` compatibility header, so
 
 This is not a complete ISO C library, a full Turbo C compiler, or a complete Borland BGI implementation. Standard input such as interactive `scanf()` is not wired to the phone keyboard.
 
-## Mobile editor shortcuts\n\nThe shortcut strip is shown while the editor or Find field is focused. It provides: Shift selection mode; Tab indentation (Shift+Tab outdents); Find next; Undo; Redo; Up/Down/Left/Right/Home/End cursor movement; Save; Escape to dismiss the keyboard; and Ctrl/Alt modifier toggles. The editor itself remains a real textarea so normal Android keyboard input and selection continue to work.\n\n## Graphics compatibility
+## Mobile editor shortcuts
+
+The shortcut strip is shown while the editor or Find field is focused. It provides: Shift selection mode; Tab indentation (Shift+Tab outdents); Find next; Undo; Redo; Up/Down/Left/Right/Home/End cursor movement; Save; Escape to dismiss the keyboard; and Ctrl/Alt modifier toggles. The editor itself remains a real textarea so normal Android keyboard input and selection continue to work.\n\n## Graphics compatibility
 
 The current header exposes these BGI-style names:
 
