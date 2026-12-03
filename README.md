@@ -15,7 +15,7 @@ The compiler toolchain is fetched from the existing `/wccfiles.zip` route on fir
 
 The bundled toolchain supports a useful subset of C and includes `stdio.h`. The browser smoke test compiles and runs a program using `printf` and checks that graphics events are emitted.
 
-The worker automatically includes Dosyan's `graphics.h` compatibility header, so the beginner examples can call `clrscr()` and `getch()` without adding a separate `conio.h` include. Those calls are compatibility shims, not standard C functions.
+The worker automatically includes Dosyan's `graphics.h` compatibility header, so the school-style program can use `clrscr()` and `getch()` with only `#include <stdio.h>`, just like the known CTU Naga Extension lab example. These are compatibility shims, not standard C functions. `getch()` currently pauses until the output is tapped; it does not yet return the actual pressed character to C.
 
 This is not a complete ISO C library, a full Turbo C compiler, or a complete Borland BGI implementation. Standard input such as interactive `scanf()` is not wired to the phone keyboard.
 
@@ -32,7 +32,7 @@ The current header exposes these BGI-style names:
 
 These names do not all have full Borland semantics. In particular, `getpixel()` currently returns 0, `kbhit()` returns 0, and `graphresult()` always returns `grOk`. `getch()` and `getche()` pause the browser's graphics-event playback at the point where the marker is processed; they do not provide true interactive character input to the C program. Fill patterns are currently simplified by the renderer rather than matching every BGI hatch pattern. Do not assume unsupported BGI functions are available.
 
-Graphics commands are flushed by the compatibility header and applied in order without an artificial frame wait after each drawing call. The browser presents the resulting canvas on its normal display refresh. Calls to `delay()` add an explicit pause at the point where the C program requests it. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
+Graphics commands are flushed by the compatibility header and applied in order without an artificial frame wait after each drawing call. The browser presents the resulting canvas on its normal display refresh. Calls to `delay()` add an explicit pause at the point where the C program requests it, up to the 65,535 ms range used by 16-bit Turbo C `unsigned int`. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
 
 ## Editing and running
 
