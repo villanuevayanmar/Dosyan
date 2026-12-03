@@ -379,7 +379,7 @@ async function drainPlaybackQueue() {
       waitingForKey = false;
       keyResume = null;
     } else if (action.method === 'DELAY') {
-      const duration = Math.max(0, Math.min(2000, Number(action.args[0]) || 0));
+      const duration = Math.max(0, Math.min(65535, Number(action.args[0]) || 0));
       if (duration) await new Promise(resolve => setTimeout(resolve, duration));
     } else if (action.method === 'CLRCONSOLE') {
       ctx.fillStyle = '#000000';

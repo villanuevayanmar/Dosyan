@@ -1,12 +1,12 @@
 export const examples = {
   hello: `#include <stdio.h>
 
-int main()
-{
+int main() {
+    int a = 1;
+
     clrscr();
-    printf("Hello World");
+    printf("Hello %d", a);
     getch();
-    return 0;
 }`,
   shapes: `#include <graphics.h>
 
