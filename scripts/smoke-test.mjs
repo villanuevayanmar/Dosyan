@@ -87,6 +87,10 @@ assert.ok(output.includes('@DOSYAN|GETCH'), 'getch should emit the pause event')
 
 console.log(`Dosyan smoke test passed (toolchain ${(zip.byteLength / 1024).toFixed(0)} KB).`);
 
+const workerSource = await readFile(new URL('../src/compiler.worker.js', import.meta.url), 'utf8');
+assert.ok(workerSource.includes("import { runWasi } from './runtime/wasi-runner.js'"), 'browser worker must use the tested WASI runner');
+assert.ok(workerSource.includes('const injectedSource = `#include <graphics.h>\\n${source}`;'), 'browser worker must inject graphics compatibility for school-style source');
+
 const classroomSource = `#include <stdio.h>
 
 int main() {
@@ -95,7 +99,8 @@ int main() {
     printf("Hello %d", a);
     getch();
 }`;
-fs.writeFileSync('/home/wasm/classroom.c', classroomSource);
+const injectedClassroomSource = `#include <graphics.h>\\n${classroomSource}`;
+fs.writeFileSync('/home/wasm/classroom.c', injectedClassroomSource);
 const classroomCompileCode = await runWasi('/usr/bin/cc', [
   '/usr/bin/cc',
   '-o',
@@ -114,9 +119,6 @@ assert.ok(helloPosition > clearPosition, 'printf should appear after clrscr');
 assert.ok(keyPosition > helloPosition, 'getch should emit its pause event after printf');
 console.log('School-style stdio.h, clrscr(), printf(), and getch() workflow passed.');
 
-
-const workerSource = await readFile(new URL('../src/compiler.worker.js', import.meta.url), 'utf8');
-assert.ok(workerSource.includes("import { runWasi } from './runtime/wasi-runner.js'"), 'browser worker must use the tested WASI runner');
 
 
 
