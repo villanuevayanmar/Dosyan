@@ -99,7 +99,7 @@ int main() {
     printf("Hello %d", a);
     getch();
 }`;
-const injectedClassroomSource = `#include <graphics.h>\\n${classroomSource}`;
+const injectedClassroomSource = `#include <graphics.h>\n${classroomSource}`;
 fs.writeFileSync('/home/wasm/classroom.c', injectedClassroomSource);
 const classroomCompileCode = await runWasi('/usr/bin/cc', [
   '/usr/bin/cc',
