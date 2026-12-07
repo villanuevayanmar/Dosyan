@@ -48,6 +48,12 @@ The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing
 
 The earlier js-dos/DOSBox and DWED experiment remains available at `/dosbox.html`. It is not the default experience. It requires a larger browser runtime and uses DOS-style controls, so it is not the recommended phone-first editor.
 
+## Borland Turbo C 2.01 mode
+
+The **TC 2.01** button opens the Internet Archive's official embedded DOSBox preview for Borland Turbo C 2.01. This runs the archived Turbo C environment rather than the WCC compiler used by the phone-first editor. Dosyan does not copy or re-host Borland's archived program files.
+
+The emulator is hosted by Internet Archive and requires an internet connection. Code typed into the Turbo C IDE stays inside that emulated DOS environment; it is not automatically transferred to the WCC editor or its local browser save. The archived release is a reference candidate, not confirmation that the school uses this exact version. We should compare it with the school's own installation when those files become available.
+
 ## Development
 
 Requires Node.js 22+ and npm.
