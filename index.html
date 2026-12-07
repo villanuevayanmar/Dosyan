@@ -16,6 +16,7 @@
         <span class="save-state" id="save-state" aria-live="polite">Saved</span>
       </div>
       <div class="top-actions">
+        <button class="turbo-c-button" id="turbo-c-button" type="button" aria-label="Open Borland Turbo C 2.01" title="Borland Turbo C 2.01">TC 2.01</button>
         <button class="run-button" id="run-button" type="button" aria-label="Run program" title="Run">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
         </button>
@@ -47,6 +48,21 @@
         </button>
       </section>
     </main>
+
+    <section class="turbo-c-view" id="turbo-c-view" hidden aria-label="Borland Turbo C 2.01 emulator">
+      <iframe
+        id="turbo-c-frame"
+        class="turbo-c-frame"
+        title="Borland Turbo C 2.01 running in DOSBox"
+        src="about:blank"
+        data-src="https://archive.org/embed/msdos_borland_turbo_c_2.01"
+        allow="fullscreen; autoplay"
+        allowfullscreen
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
+      ></iframe>
+      <button class="turbo-c-back" id="turbo-c-back" type="button" aria-label="Back to Dosyan editor">Back to Dosyan</button>
+    </section>
 
     <nav class="shortcut-bar" id="shortcut-bar" aria-label="Editor shortcuts" hidden>
       <div class="shortcut-row">

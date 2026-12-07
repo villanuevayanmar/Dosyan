@@ -14,6 +14,10 @@ const editorView = $('#editor-view');
 const outputView = $('#output-view');
 const appShell = $('#app');
 const backButton = $('#back-to-code');
+const turboCButton = $('#turbo-c-button');
+const turboCView = $('#turbo-c-view');
+const turboCIframe = $('#turbo-c-frame');
+const turboCBackButton = $('#turbo-c-back');
 const themeColor = $('meta[name="theme-color"]');
 const shortcutBar = $('#shortcut-bar');
 const findPanel = $('#find-panel');
@@ -761,6 +765,23 @@ function closeFind() {
   editor.focus({ preventScroll: true });
 }
 
+function openTurboC() {
+  saveSource();
+  editor.blur();
+  findPanel.hidden = true;
+  shortcutBar.hidden = true;
+  turboCView.hidden = false;
+  themeColor?.setAttribute('content', '#000000');
+  if (turboCIframe.src === 'about:blank') {
+    turboCIframe.src = turboCIframe.dataset.src;
+  }
+}
+
+function closeTurboC() {
+  turboCView.hidden = true;
+  themeColor?.setAttribute('content', '#202326');
+}
+
 editor.value = localStorage.getItem(STORE_KEY) || examples.hello;
 updateEditorMeta();
 saveSource();
@@ -898,6 +919,8 @@ $('#find-close').addEventListener('click', closeFind);
 
 runButton.addEventListener('click', startRun);
 backButton.addEventListener('click', returnToEditor);
+turboCButton.addEventListener('click', openTurboC);
+turboCBackButton.addEventListener('click', closeTurboC);
 outputView.addEventListener('pointerdown', event => {
   if (!waitingForKey || event.target.closest('#back-to-code')) return;
   event.preventDefault();
