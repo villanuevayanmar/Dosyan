@@ -218,3 +218,18 @@ assert.ok(!mobileMain.includes("await new Promise(resolve => requestAnimationFra
 assert.ok(mobileMain.includes("action.method === 'DELAY'") && mobileMain.includes("setTimeout(resolve, duration)"), 'delay() must remain the explicit timed playback pause');
 assert.ok(mobileMain.includes("action.method === 'GETCH'") && mobileMain.includes("keyResume = resolve"), 'getch() must still pause playback until a tap');
 assert.ok(mobileMain.includes("backButton.hidden = false;"), 'Back control must appear as soon as output opens');
+
+
+const turboIndex = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const turboMain = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const turboStyles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
+const readmeSource = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+assert.ok(turboIndex.includes('id="turbo-c-button"'), 'homepage must expose the Turbo C 2.01 mode');
+assert.ok(turboIndex.includes('id="turbo-c-frame"'), 'Turbo C mode must provide an emulator frame');
+assert.ok(turboIndex.includes('https://archive.org/embed/msdos_borland_turbo_c_2.01'), 'Turbo C mode must use the official Archive.org embed');
+assert.ok(turboIndex.includes('id="turbo-c-back"'), 'Turbo C mode must provide a return control');
+assert.ok(turboMain.includes('function openTurboC()') && turboMain.includes('turboCIframe.src = turboCIframe.dataset.src'), 'Turbo C emulator must load on demand');
+assert.ok(turboMain.includes('function closeTurboC()') && turboMain.includes("turboCBackButton.addEventListener('click', closeTurboC)"), 'Turbo C mode must be closable');
+assert.ok(turboStyles.includes('.turbo-c-view') && turboStyles.includes('.turbo-c-frame'), 'Turbo C mode must have a full-screen responsive layout');
+assert.ok(readmeSource.includes('not automatically transferred'), 'README must document the separate Turbo C and WCC environments');
+console.log('Borland Turbo C 2.01 emulator mode wiring passed.');
