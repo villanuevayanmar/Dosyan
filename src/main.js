@@ -35,6 +35,8 @@ let dosboxRuntimePromise = null;
 let compilerDatabasePromise = null;
 let changesSavePromise = null;
 let changesSaveTimer = null;
+let dosboxRunToken = 0;
+let dosboxExitPromise = Promise.resolve();
 let pendingCompilerSource = null;
 let programRunning = false;
 let programExitCode = 0;
@@ -190,6 +192,8 @@ function showRunnerError(message) {
 }
 
 async function launchTurboC201(bundle) {
+  await dosboxExitPromise;
+  const runToken = ++dosboxRunToken;
   programRunning = true;
   updateRunControls();
   showOutput();
@@ -212,7 +216,12 @@ async function launchTurboC201(bundle) {
         noSideBar: true,
         noSocialLinks: true
       });
-      commandInterface = await dos.run(bundleUrl, changesUrl);
+      const ci = await dos.run(bundleUrl, changesUrl);
+      if (runToken !== dosboxRunToken) {
+        await ci.exit();
+        return;
+      }
+      commandInterface = ci;
       changesSaveTimer = window.setInterval(() => {
         void saveDosboxChanges(commandInterface);
       }, 10000);
@@ -731,6 +740,7 @@ function stopRun(message = 'PROGRAM STOPPED') {
 }
 
 async function returnToEditor() {
+  dosboxRunToken++;
   const current = commandInterface;
   commandInterface = null;
   clearInterval(changesSaveTimer);
@@ -744,15 +754,18 @@ async function returnToEditor() {
   updateRunControls();
   showCode();
 
-  if (current) {
-    await saveDosboxChanges(current);
-    try {
-      await current.exit();
-    } catch {
-      // The editor is already restored; a stopped emulator needs no further action.
+  dosboxExitPromise = (async () => {
+    if (current) {
+      await saveDosboxChanges(current);
+      try {
+        await current.exit();
+      } catch {
+        // The editor is already restored; a stopped emulator needs no further action.
+      }
     }
-  }
-  dosboxPlayer.replaceChildren();
+    dosboxPlayer.replaceChildren();
+  })();
+  await dosboxExitPromise;
 }
 
 function editorSnapshot() {
