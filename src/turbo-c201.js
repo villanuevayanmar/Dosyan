@@ -6,7 +6,7 @@ const CRLF = '\r\n';
 const MAX_ARCHIVE_BYTES = 30 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 80 * 1024 * 1024;
 
-const dosboxConfig = installFromDisks => [
+const dosboxConfig = [
   '[sdl]',
   'fullscreen=false',
   'fulldouble=false',
@@ -35,15 +35,22 @@ const dosboxConfig = installFromDisks => [
   '@echo off',
   'mount c .',
   'c:',
-  ...(installFromDisks ? [
-    'IF EXIST C:\\TC\\BIN\\TCC.EXE GOTO TC_READY',
-    'CD \\TC201DISK',
-    'INSTALL.EXE',
-    ':TC_READY'
-  ] : []),
-  'CD \\DOSYAN',
-  'RUN.BAT'
+  'AUTOEXEC.BAT'
 ].join(CRLF);
+
+function autoexecBatch(installFromDisks) {
+  const lines = ['@ECHO OFF'];
+  if (installFromDisks) {
+    lines.push(
+      'IF EXIST C:\\TC\\BIN\\TCC.EXE GOTO TC_READY',
+      'CD \\TC201DISK',
+      'INSTALL.EXE',
+      ':TC_READY'
+    );
+  }
+  lines.push('CD \\DOSYAN', 'CALL RUN.BAT');
+  return lines.join(CRLF) + CRLF;
+}
 
 const jsdosConfig = {
   layersConfig: {
@@ -200,7 +207,8 @@ export function buildTurboC201Bundle(archiveBytes, source) {
   const cSource = String(source ?? '').replace(/\r\n?/g, '\n');
   files['DOSYAN/MAIN.C'] = encoder.encode(cSource.replace(/\n/g, CRLF) + CRLF);
   files['DOSYAN/RUN.BAT'] = encoder.encode(runBatch);
-  files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConfig(installFromDisks));
+  files['AUTOEXEC.BAT'] = encoder.encode(autoexecBatch(installFromDisks));
+  files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConfig);
   files['.jsdos/jsdos.json'] = encoder.encode(JSON.stringify(jsdosConfig));
 
   return zipStore(files);
