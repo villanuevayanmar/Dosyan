@@ -6,7 +6,7 @@ const CRLF = '\r\n';
 const MAX_ARCHIVE_BYTES = 30 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 80 * 1024 * 1024;
 
-const dosboxConf = [
+const dosboxConfig = installFromDisks => [
   '[sdl]',
   'fullscreen=false',
   'fulldouble=false',
@@ -35,7 +35,13 @@ const dosboxConf = [
   '@echo off',
   'mount c .',
   'c:',
-  'cd \\DOSYAN',
+  ...(installFromDisks ? [
+    'IF EXIST C:\\TC\\BIN\\TCC.EXE GOTO TC_READY',
+    'CD \\TC201DISK',
+    'INSTALL.EXE',
+    ':TC_READY'
+  ] : []),
+  'CD \\DOSYAN',
   'RUN.BAT'
 ].join(CRLF);
 
@@ -54,17 +60,24 @@ const jsdosConfig = {
 
 const runBatch = [
   '@ECHO OFF',
+  'IF NOT EXIST C:\\TC\\BIN\\TCC.EXE GOTO COMPILER_MISSING',
   'IF EXIST MAIN.EXE DEL MAIN.EXE',
-  'TCC -IC:\\TC\\INCLUDE -LC:\\TC\\LIB MAIN.C C:\\TC\\LIB\\GRAPHICS.LIB > COMPILE.LOG',
+  'C:\\TC\\BIN\\TCC -IC:\\TC\\INCLUDE -LC:\\TC\\LIB MAIN.C C:\\TC\\LIB\\GRAPHICS.LIB > COMPILE.LOG',
   'IF ERRORLEVEL 1 GOTO COMPILE_FAILED',
   'IF NOT EXIST MAIN.EXE GOTO COMPILE_FAILED',
   'CLS',
   'MAIN.EXE',
   'GOTO END',
   '',
+  ':COMPILER_MISSING',
+  'CLS',
+  'TURBO C 2.01 IS NOT INSTALLED',
+  'CHECK THE INSTALLER AND RESTART RUN',
+  'GOTO END',
+  '',
   ':COMPILE_FAILED',
   'CLS',
-  'ECHO TURBO C 2.01 COMPILE ERROR',
+  'TURBO C 2.01 COMPILE ERROR',
   'ECHO.',
   'TYPE COMPILE.LOG',
   '',
@@ -79,11 +92,7 @@ function normalizePath(name) {
   return parts.join('/');
 }
 
-function findFile(files, path) {
-  return files.get(path.toUpperCase());
-}
-
-function unpackCompiler(archiveBytes) {
+function unpackArchive(archiveBytes) {
   if (!(archiveBytes instanceof Uint8Array)) archiveBytes = new Uint8Array(archiveBytes);
   if (archiveBytes.byteLength === 0 || archiveBytes.byteLength > MAX_ARCHIVE_BYTES) {
     throw new Error('Select a Turbo C 2.01 ZIP smaller than 30 MB.');
@@ -112,31 +121,28 @@ function unpackCompiler(archiveBytes) {
     throw new Error('The compiler ZIP contains too many files.');
   }
 
+  return files;
+}
+
+function installedCompiler(files) {
   const tcc = [...files.keys()].find(path => /(?:^|\/)BIN\/TCC\.EXE$/.test(path));
-  if (!tcc) {
-    throw new Error('This ZIP does not contain BIN/TCC.EXE. Use an installed Turbo C 2.01 folder ZIP, not floppy images or an installer.');
-  }
+  if (!tcc) return null;
 
   const root = tcc.slice(0, -'BIN/TCC.EXE'.length);
-  const required = [
+  for (const path of [
     'BIN/TCC.EXE',
     'INCLUDE/STDIO.H',
     'INCLUDE/GRAPHICS.H',
     'LIB/C0S.OBJ',
     'LIB/CS.LIB',
     'LIB/GRAPHICS.LIB'
-  ];
-
-  for (const path of required) {
-    if (!findFile(files, root + path)) {
-      throw new Error('Turbo C files are incomplete: missing ' + path + '. Include the BIN, INCLUDE, and LIB folders.');
+  ]) {
+    if (!files.has(root + path)) {
+      throw new Error('Turbo C files are incomplete: missing ' + path + '. Include the BIN, INCLUDE, LIB, and BGI folders.');
     }
   }
 
-  const hasBgiDriver = [...files.keys()].some(path =>
-    path.startsWith(root + 'BGI/') && path.endsWith('.BGI')
-  );
-  if (!hasBgiDriver) {
+  if (![...files.keys()].some(path => path.startsWith(root + 'BGI/') && path.endsWith('.BGI'))) {
     throw new Error('The Turbo C ZIP is missing its BGI drivers folder.');
   }
 
@@ -144,28 +150,58 @@ function unpackCompiler(archiveBytes) {
   for (const [key, entry] of files) {
     if (!key.startsWith(root)) continue;
     const relative = entry.path.slice(root.length);
-    if (!relative) continue;
-    dosFiles['TC/' + relative.toUpperCase()] = entry.contents;
+    if (relative) dosFiles['TC/' + relative.toUpperCase()] = entry.contents;
+  }
+  return dosFiles;
+}
+
+function installerDisks(files) {
+  const disk1Install = [...files.keys()].find(path => /(?:^|\/)DISK1\/INSTALL\.EXE$/.test(path));
+  if (!disk1Install) return null;
+
+  const disk1Index = disk1Install.lastIndexOf('DISK1/');
+  const root = disk1Install.slice(0, disk1Index);
+  const dosFiles = {};
+  let total = 0;
+
+  for (const disk of ['DISK1/', 'DISK2/', 'DISK3/']) {
+    const prefix = root + disk;
+    const entries = [...files].filter(([key]) => key.startsWith(prefix));
+    if (entries.length === 0) {
+      throw new Error('The Turbo C installer ZIP is missing ' + disk.slice(0, -1) + '.');
+    }
+
+    for (const [, entry] of entries) {
+      const relative = entry.path.slice(prefix.length);
+      if (!relative) continue;
+      dosFiles['TC201DISK/' + relative.toUpperCase()] = entry.contents;
+      total++;
+    }
+  }
+
+  if (!dosFiles['TC201DISK/INSTALL.EXE'] || total < 10) {
+    throw new Error('The Turbo C installation disks are incomplete.');
   }
 
   return dosFiles;
 }
 
 export function buildTurboC201Bundle(archiveBytes, source) {
-  const files = unpackCompiler(archiveBytes);
+  const archive = unpackArchive(archiveBytes);
+  const installedFiles = installedCompiler(archive);
+  const installFromDisks = !installedFiles;
+  const compilerFiles = installedFiles || installerDisks(archive);
+
+  if (!compilerFiles) {
+    throw new Error('ZIP must contain an installed Turbo C folder with BIN/TCC.EXE, or the original DISK1, DISK2, and DISK3 installer folders.');
+  }
+
+  const files = { ...compilerFiles };
   const cSource = String(source ?? '').replace(/\r\n?/g, '\n');
   files['DOSYAN/MAIN.C'] = encoder.encode(cSource.replace(/\n/g, CRLF) + CRLF);
   files['DOSYAN/RUN.BAT'] = encoder.encode(runBatch);
-  files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConf);
+  files['.jsdos/dosbox.conf'] = encoder.encode(dosboxConfig(installFromDisks));
   files['.jsdos/jsdos.json'] = encoder.encode(JSON.stringify(jsdosConfig));
-  return zipStore(files);
-}
 
-export function isTurboC201Archive(archiveBytes) {
-  try {
-    unpackCompiler(archiveBytes);
-    return true;
-  } catch {
-    return false;
-  }
+  return zipStore(files);
 }
