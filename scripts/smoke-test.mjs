@@ -232,7 +232,7 @@ for (const [file, expected] of [
     vercelConfig.rewrites.some(route =>
       route.source === '/jsdos-runtime/' + file && route.destination === expected
     ),
-    'js-dos v7.0.73 (emulators 0.73.7) requires the matching ' + file + ' runtime asset'
+    'js-dos 0.73.7 requires the matching ' + file + ' runtime asset'
   );
 }
 console.log('js-dos v7 libzip runtime asset routes passed.');
