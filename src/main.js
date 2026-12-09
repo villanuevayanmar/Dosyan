@@ -1,5 +1,6 @@
 import './styles.css';
 import { examples } from './examples.js';
+import { buildTurboC201Bundle } from './turbo-c201.js';
 
 const $ = selector => document.querySelector(selector);
 const editor = $('#code-editor');
@@ -14,10 +15,9 @@ const editorView = $('#editor-view');
 const outputView = $('#output-view');
 const appShell = $('#app');
 const backButton = $('#back-to-code');
-const turboCButton = $('#turbo-c-button');
-const turboCView = $('#turbo-c-view');
-const turboCIframe = $('#turbo-c-frame');
-const turboCBackButton = $('#turbo-c-back');
+const dosboxPlayer = $('#dosbox-player');
+const runnerError = $('#runner-error');
+const compilerArchiveInput = $('#turbo-c-archive');
 const themeColor = $('meta[name="theme-color"]');
 const shortcutBar = $('#shortcut-bar');
 const findPanel = $('#find-panel');
@@ -30,6 +30,10 @@ const COLORS = [
 const STORE_KEY = 'dosyan.source.v2';
 
 let compilerWorker = null;
+let commandInterface = null;
+let dosboxRuntimePromise = null;
+let compilerDatabasePromise = null;
+let pendingCompilerSource = null;
 let programRunning = false;
 let programExitCode = 0;
 let waitingForKey = false;
@@ -54,6 +58,128 @@ let fillPattern = 1;
 let lineStyle = 0;
 let lineWidth = 1;
 let viewport = { left: 0, top: 0, right: 639, bottom: 479, clip: 1 };
+
+
+function openCompilerDatabase() {
+  if (compilerDatabasePromise) return compilerDatabasePromise;
+
+  compilerDatabasePromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open('dosyan-tc201', 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('archives')) {
+        request.result.createObjectStore('archives');
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open compiler storage.'));
+  });
+
+  return compilerDatabasePromise;
+}
+
+async function saveCompilerArchive(bytes) {
+  const archive = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const database = await openCompilerDatabase();
+
+  await new Promise((resolve, reject) => {
+    const transaction = database.transaction('archives', 'readwrite');
+    transaction.objectStore('archives').put(archive, 'turbo-c-2.01');
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not save the compiler ZIP.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Compiler storage was interrupted.'));
+  });
+
+  localStorage.setItem('dosyan.tc201.ready', '1');
+}
+
+async function loadCompilerArchive() {
+  const database = await openCompilerDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('archives', 'readonly');
+    const request = transaction.objectStore('archives').get('turbo-c-2.01');
+    request.onsuccess = () => resolve(request.result ? new Uint8Array(request.result) : null);
+    request.onerror = () => reject(request.error || new Error('Could not read the saved compiler ZIP.'));
+  });
+}
+
+async function loadDosboxRuntime() {
+  if (window.Dos && window.emulators) return;
+  if (dosboxRuntimePromise) return dosboxRuntimePromise;
+
+  dosboxRuntimePromise = (async () => {
+    if (!document.querySelector('[data-dosbox-runtime-style]')) {
+      const stylesheet = document.createElement('link');
+      stylesheet.rel = 'stylesheet';
+      stylesheet.href = '/jsdos-runtime/js-dos.css';
+      stylesheet.dataset.dosboxRuntimeStyle = 'true';
+      document.head.append(stylesheet);
+    }
+
+    if (!window.Dos) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = '/jsdos-runtime/js-dos.js';
+        script.onload = resolve;
+        script.onerror = () => {
+          script.remove();
+          reject(new Error('DOSBox could not load. Check your internet connection and try again.'));
+        };
+        document.head.append(script);
+      });
+    }
+
+    if (!window.Dos || !window.emulators) {
+      throw new Error('The DOSBox runtime did not initialize.');
+    }
+  })().catch(error => {
+    dosboxRuntimePromise = null;
+    throw error;
+  });
+
+  return dosboxRuntimePromise;
+}
+
+function showRunnerError(message) {
+  runnerError.textContent = message;
+  runnerError.hidden = false;
+}
+
+async function launchTurboC201(source, archiveBytes) {
+  let bundle;
+  try {
+    bundle = buildTurboC201Bundle(archiveBytes, source);
+  } catch (error) {
+    window.alert(error?.message || 'The Turbo C 2.01 ZIP could not be opened.');
+    return;
+  }
+
+  programRunning = true;
+  updateRunControls();
+  showOutput();
+  dosboxPlayer.replaceChildren();
+  runnerError.hidden = true;
+
+  try {
+    await loadDosboxRuntime();
+    window.emulators.pathPrefix = '/jsdos-runtime/';
+
+    const bundleUrl = URL.createObjectURL(new Blob([bundle], { type: 'application/octet-stream' }));
+    try {
+      const dos = window.Dos(dosboxPlayer, {
+        noSideBar: true,
+        noSocialLinks: true
+      });
+      commandInterface = await dos.run(bundleUrl);
+    } finally {
+      URL.revokeObjectURL(bundleUrl);
+    }
+  } catch (error) {
+    commandInterface = null;
+    programRunning = false;
+    updateRunControls();
+    showRunnerError(error?.message || 'Turbo C 2.01 could not start in DOSBox.');
+  }
+}
 
 function setStatus(text, state = 'ready') {
   if (!runStatus) return;
@@ -497,6 +623,7 @@ function showOutput() {
   shortcutBar.hidden = true;
   editorView.hidden = true;
   outputView.hidden = false;
+  canvas.hidden = true;
   backButton.hidden = false;
   appShell.classList.add('output-mode');
   themeColor?.setAttribute('content', '#000000');
@@ -507,38 +634,36 @@ function showCode() {
   themeColor?.setAttribute('content', '#202326');
   outputView.hidden = true;
   canvas.hidden = true;
+  runnerError.hidden = true;
   findPanel.hidden = true;
   editorView.hidden = false;
   requestAnimationFrame(() => editor.focus({ preventScroll: true }));
 }
 
-function startRun() {
+async function startRun() {
   if (programRunning || playbackActive || waitingForKey) return;
 
   saveSource();
-  outputBuffer = '';
-  playbackQueue = [];
-  programExitCode = 0;
-  canvas.width = 640;
-  canvas.height = 480;
-  canvas.hidden = false;
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  outputTextCursor = { x: 10, y: 10 };
-  showOutput();
+  const source = editor.value;
 
-  try {
-    ensureCompilerWorker();
-    programRunning = true;
-    updateRunControls();
-    compilerWorker.postMessage({ type: 'run', source: editor.value });
-    runTimer = setTimeout(() => stopRun('EXECUTION TIME LIMIT REACHED'), 30000);
-  } catch (error) {
-    programRunning = false;
-    programExitCode = 1;
-    enqueueAction({ method: 'TEXT', text: `${error?.message || 'Could not start the C compiler.'}\n`, isError: true });
-    updateRunControls();
+  if (localStorage.getItem('dosyan.tc201.ready') !== '1') {
+    pendingCompilerSource = source;
+    compilerArchiveInput.value = '';
+    compilerArchiveInput.click();
+    return;
   }
+
+  loadCompilerArchive().then(archive => {
+    if (!archive) {
+      localStorage.removeItem('dosyan.tc201.ready');
+      pendingCompilerSource = source;
+      window.alert('Select your installed Turbo C 2.01 ZIP to continue.');
+      return;
+    }
+    return launchTurboC201(source, archive);
+  }).catch(error => {
+    showRunnerError(error?.message || 'The saved Turbo C 2.01 files could not be read.');
+  });
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
@@ -558,10 +683,9 @@ function stopRun(message = 'PROGRAM STOPPED') {
   if (message) enqueueAction({ method: 'TEXT', text: `${message}\n`, isError: true });
 }
 
-function returnToEditor() {
-  clearTimeout(runTimer);
-  compilerWorker?.terminate();
-  compilerWorker = null;
+async function returnToEditor() {
+  const current = commandInterface;
+  commandInterface = null;
   programRunning = false;
   playbackQueue = [];
   playbackActive = false;
@@ -570,6 +694,14 @@ function returnToEditor() {
   keyResume = null;
   updateRunControls();
   showCode();
+  dosboxPlayer.replaceChildren();
+  if (current) {
+    try {
+      await current.exit();
+    } catch {
+      // The editor is already restored; a stopped emulator needs no further action.
+    }
+  }
 }
 
 function editorSnapshot() {
@@ -765,23 +897,6 @@ function closeFind() {
   editor.focus({ preventScroll: true });
 }
 
-function openTurboC() {
-  saveSource();
-  editor.blur();
-  findPanel.hidden = true;
-  shortcutBar.hidden = true;
-  turboCView.hidden = false;
-  themeColor?.setAttribute('content', '#000000');
-  if (turboCIframe.src === 'about:blank') {
-    turboCIframe.src = turboCIframe.dataset.src;
-  }
-}
-
-function closeTurboC() {
-  turboCView.hidden = true;
-  themeColor?.setAttribute('content', '#202326');
-}
-
 editor.value = localStorage.getItem(STORE_KEY) || examples.hello;
 updateEditorMeta();
 saveSource();
@@ -919,8 +1034,25 @@ $('#find-close').addEventListener('click', closeFind);
 
 runButton.addEventListener('click', startRun);
 backButton.addEventListener('click', returnToEditor);
-turboCButton.addEventListener('click', openTurboC);
-turboCBackButton.addEventListener('click', closeTurboC);
+compilerArchiveInput.addEventListener('change', async () => {
+  const file = compilerArchiveInput.files?.[0];
+  if (!file) {
+    pendingCompilerSource = null;
+    return;
+  }
+
+  const source = pendingCompilerSource ?? editor.value;
+  pendingCompilerSource = null;
+
+  try {
+    const archive = new Uint8Array(await file.arrayBuffer());
+    buildTurboC201Bundle(archive, source);
+    await saveCompilerArchive(archive);
+    await launchTurboC201(source, archive);
+  } catch (error) {
+    window.alert(error?.message || 'The Turbo C 2.01 ZIP could not be imported.');
+  }
+});
 outputView.addEventListener('pointerdown', event => {
   if (!waitingForKey || event.target.closest('#back-to-code')) return;
   event.preventDefault();
@@ -947,4 +1079,7 @@ syncAppViewport();
 window.visualViewport?.addEventListener('resize', syncAppViewport);
 window.addEventListener('resize', syncAppViewport);
 
-window.addEventListener('beforeunload', () => compilerWorker?.terminate());
+window.addEventListener('beforeunload', () => {
+  compilerWorker?.terminate();
+  commandInterface?.exit();
+});
