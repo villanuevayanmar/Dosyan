@@ -133,6 +133,8 @@ function unpackArchive(archiveBytes) {
 
 function installedCompiler(files) {
   const tcc = [...files.keys()].find(path =>
+    /(?:^|[/])BIN[/]TCC[.]EXE$/.test(path) && !/(?:^|[/])DISK[123][/]/.test(path)
+  );
     /(?:^|\/)BIN\/TCC\.EXE$/.test(path) && !/(?:^|\/)DISK[123]\//.test(path)
   );
     /(?:^|\\/)BIN\\/TCC\\.EXE$/.test(path) && !/(?:^|\\/)DISK[123]\\//.test(path)
