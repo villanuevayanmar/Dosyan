@@ -48,7 +48,8 @@ assert.equal(decoder.decode(installedBundle['DOSYAN/MAIN.C']), source.replace(/\
 assert.match(decoder.decode(installedBundle['DOSYAN/RUN.BAT']), /C:\\TC\\BIN\\TCC/);
 assert.match(decoder.decode(installedBundle['DOSYAN/RUN.BAT']), /GRAPHICS\.LIB/);
 assert.match(decoder.decode(installedBundle['.jsdos/dosbox.conf']), /cycles=max/i);
-assert.match(decoder.decode(installedBundle['.jsdos/dosbox.conf']), /CD \\DOSYAN/i);
+assert.match(decoder.decode(installedBundle['.jsdos/dosbox.conf']), /AUTOEXEC\.BAT/i);
+assert.match(decoder.decode(installedBundle['AUTOEXEC.BAT']), /CD \\DOSYAN/i);
 assert.ok(installedBundle['.jsdos/jsdos.json']);
 
 const disks = {};
