@@ -48,7 +48,7 @@ function autoexecBatch(installFromDisks) {
       ':TC_READY'
     );
   }
-  lines.push('CD \\DOSYAN', 'CALL RUN.BAT');
+  lines.push('C:', 'CD \\DOSYAN', 'CALL RUN.BAT');
   return lines.join(CRLF) + CRLF;
 }
 
