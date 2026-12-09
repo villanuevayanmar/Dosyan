@@ -69,8 +69,9 @@ const installerBundle = outputFiles(buildTurboC201Bundle(archive(disks), source)
 assert.equal(decoder.decode(installerBundle['TC201DISK/INSTALL.EXE']), 'installer');
 assert.equal(decoder.decode(installerBundle['TC201DISK/BIN/TCC.EXE']), 'compiler');
 assert.equal(decoder.decode(installerBundle['TC201DISK/LIB/GRAPHICS.LIB']), 'bgi');
-assert.match(decoder.decode(installerBundle['.jsdos/dosbox.conf']), /INSTALL\.EXE/i);
-assert.match(decoder.decode(installerBundle['.jsdos/dosbox.conf']), /IF EXIST C:\\TC\\BIN\\TCC\.EXE/i);
+assert.match(decoder.decode(installerBundle['.jsdos/dosbox.conf']), /AUTOEXEC\.BAT/i);
+assert.match(decoder.decode(installerBundle['AUTOEXEC.BAT']), /INSTALL\.EXE/i);
+assert.match(decoder.decode(installerBundle['AUTOEXEC.BAT']), /IF EXIST C:\\TC\\BIN\\TCC\.EXE/i);
 assert.equal(decoder.decode(installerBundle['DOSYAN/MAIN.C']), source.replace(/\n/g, '\r\n') + '\r\n');
 
 assert.throws(
