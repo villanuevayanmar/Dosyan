@@ -225,14 +225,14 @@ console.log('Integrated Turbo C 2.01 import, compile-and-run, and installation p
 
 const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 for (const [file, expected] of [
-  ['wlibzip.js', 'https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.js'],
-  ['wlibzip.wasm', 'https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.wasm']
+  ['wlibzip.js', 'https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.js'],
+  ['wlibzip.wasm', 'https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.wasm']
 ]) {
   assert.ok(
     vercelConfig.rewrites.some(route =>
       route.source === '/jsdos-runtime/' + file && route.destination === expected
     ),
-    'js-dos 0.73.7 requires the matching ' + file + ' runtime asset'
+    'js-dos 0.73.8 requires the matching ' + file + ' runtime asset'
   );
 }
 console.log('js-dos v7 libzip runtime asset routes passed.');
