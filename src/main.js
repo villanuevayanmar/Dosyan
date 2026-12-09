@@ -202,8 +202,10 @@ async function launchTurboC201(bundle) {
 
   try {
     await loadDosboxRuntime();
+    if (runToken !== dosboxRunToken) return;
     if (changesSavePromise) await changesSavePromise;
     const changes = await loadDosboxChanges();
+    if (runToken !== dosboxRunToken) return;
     window.emulators.pathPrefix = '/jsdos-runtime/';
 
     const bundleUrl = URL.createObjectURL(new Blob([bundle], { type: 'application/octet-stream' }));
@@ -230,6 +232,7 @@ async function launchTurboC201(bundle) {
       if (changesUrl) URL.revokeObjectURL(changesUrl);
     }
   } catch (error) {
+    if (runToken !== dosboxRunToken) return;
     commandInterface = null;
     programRunning = false;
     updateRunControls();
