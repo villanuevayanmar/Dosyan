@@ -9,7 +9,7 @@ Dosyan does not include Borland's compiler files. On the first tap of Run, selec
 - An installed Turbo C folder containing `BIN/TCC.EXE`, `INCLUDE`, `LIB`, and `BGI`.
 - The original `tc201.zip` installer archive containing `DISK1`, `DISK2`, and `DISK3`.
 
-For the original three-disk archive, DOSBox opens the Turbo C installer once. Complete the installation to `C:\TC`. The editor source is then compiled automatically. The installer is not shown again after its files have been saved.
+For the original three-disk archive, DOSBox opens the Turbo C installer once. When it asks for the source drive, enter `C:` and choose **Start Installation**. Keep the destination as `C:\TC`. When setup exits, Dosyan automatically continues to compile the editor source. The installer is not shown again after its files have been saved.
 
 The ZIP and installed DOSBox files are stored locally in this browser's IndexedDB. They are not uploaded to a Dosyan server and are not shared between devices or browsers. Clearing this site's browser storage removes the saved compiler installation.
 
