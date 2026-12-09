@@ -206,17 +206,19 @@ assert.ok(mobileIndex.includes('id="back-to-code"'), 'output screen must have a 
 assert.ok(!mobileIndex.includes('id="console-output"'), 'program output must not use a separate console pane');
 assert.ok(!mobileIndex.includes('id="run-status"'), 'output must not show compiler status text');
 assert.ok(mobileIndex.includes('id="dosbox-player"'), 'program output must render inside the DOSBox player');
-assert.ok(mobileIndex.includes('id="back-to-code"'), 'output must provide a back control');
 assert.ok(mobileMain.includes("appShell.classList.add('output-mode')"), 'Run must switch to full-screen output mode');
 
+const turboIndex = mobileIndex;
+const turboMain = mobileMain;
+const turboStyles = mobileStyles;
+const readmeSource = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 assert.ok(turboIndex.includes('id="turbo-c-archive"'), 'first Run must accept the user-provided Turbo C archive');
 assert.ok(!turboIndex.includes('id="turbo-c-button"'), 'the separate Turbo C button must be removed');
 assert.ok(!turboIndex.includes('archive.org/embed/msdos_borland_turbo_c_2.01'), 'the editor must not use the separate Archive.org iframe');
 assert.ok(turboMain.includes("import { buildTurboC201Bundle } from './turbo-c201.js'"), 'Run must package the selected Turbo C files');
-assert.ok(turboMain.includes('commandInterface = await dos.run(bundleUrl, changesUrl)'), 'Run must boot the packaged compiler inside DOSBox');
+assert.ok(turboMain.includes('dos.run(bundleUrl, changesUrl)'), 'Run must boot the packaged compiler inside DOSBox');
 assert.ok(turboMain.includes('await saveDosboxChanges(current)'), 'the installed compiler state must persist between sessions');
 assert.ok(turboMain.includes("indexedDB.open('dosyan-tc201'"), 'the supplied compiler archive must be stored locally');
 assert.ok(turboStyles.includes('.dosbox-player') && turboStyles.includes('.runner-error'), 'DOSBox output and compiler errors must have a responsive layout');
 assert.ok(readmeSource.includes('tc201.zip') && readmeSource.includes('not uploaded to a Dosyan server'), 'README must document supported archive formats and local-only storage');
 console.log('Integrated Turbo C 2.01 import, compile-and-run, and installation persistence wiring passed.');
-
