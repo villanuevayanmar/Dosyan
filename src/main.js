@@ -33,6 +33,8 @@ let compilerWorker = null;
 let commandInterface = null;
 let dosboxRuntimePromise = null;
 let compilerDatabasePromise = null;
+let changesSavePromise = null;
+let changesSaveTimer = null;
 let pendingCompilerSource = null;
 let programRunning = false;
 let programExitCode = 0;
@@ -102,6 +104,49 @@ async function loadCompilerArchive() {
   });
 }
 
+
+async function saveDosboxChanges(ci) {
+  if (!ci) return;
+  if (changesSavePromise) return changesSavePromise;
+
+  changesSavePromise = (async () => {
+    try {
+      const changes = await ci.persist();
+      if (!changes) return;
+
+      const buffer = changes.buffer.slice(
+        changes.byteOffset,
+        changes.byteOffset + changes.byteLength
+      );
+      const database = await openCompilerDatabase();
+
+      await new Promise((resolve, reject) => {
+        const transaction = database.transaction('archives', 'readwrite');
+        transaction.objectStore('archives').put(buffer, 'turbo-c-2.01-install');
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error('Could not save the Turbo C installation.'));
+        transaction.onabort = () => reject(transaction.error || new Error('Turbo C save was interrupted.'));
+      });
+    } catch (error) {
+      console.warn('Dosyan could not save the Turbo C installation.', error);
+    } finally {
+      changesSavePromise = null;
+    }
+  })();
+
+  return changesSavePromise;
+}
+
+async function loadDosboxChanges() {
+  const database = await openCompilerDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction('archives', 'readonly');
+    const request = transaction.objectStore('archives').get('turbo-c-2.01-install');
+    request.onsuccess = () => resolve(request.result ? new Uint8Array(request.result) : null);
+    request.onerror = () => reject(request.error || new Error('Could not read the Turbo C installation.'));
+  });
+}
+
 async function loadDosboxRuntime() {
   if (window.Dos && window.emulators) return;
   if (dosboxRuntimePromise) return dosboxRuntimePromise;
@@ -144,15 +189,7 @@ function showRunnerError(message) {
   runnerError.hidden = false;
 }
 
-async function launchTurboC201(source, archiveBytes) {
-  let bundle;
-  try {
-    bundle = buildTurboC201Bundle(archiveBytes, source);
-  } catch (error) {
-    window.alert(error?.message || 'The Turbo C 2.01 ZIP could not be opened.');
-    return;
-  }
-
+async function launchTurboC201(bundle) {
   programRunning = true;
   updateRunControls();
   showOutput();
@@ -161,17 +198,27 @@ async function launchTurboC201(source, archiveBytes) {
 
   try {
     await loadDosboxRuntime();
+    if (changesSavePromise) await changesSavePromise;
+    const changes = await loadDosboxChanges();
     window.emulators.pathPrefix = '/jsdos-runtime/';
 
     const bundleUrl = URL.createObjectURL(new Blob([bundle], { type: 'application/octet-stream' }));
+    const changesUrl = changes
+      ? URL.createObjectURL(new Blob([changes], { type: 'application/octet-stream' }))
+      : undefined;
+
     try {
       const dos = window.Dos(dosboxPlayer, {
         noSideBar: true,
         noSocialLinks: true
       });
-      commandInterface = await dos.run(bundleUrl);
+      commandInterface = await dos.run(bundleUrl, changesUrl);
+      changesSaveTimer = window.setInterval(() => {
+        void saveDosboxChanges(commandInterface);
+      }, 10000);
     } finally {
       URL.revokeObjectURL(bundleUrl);
+      if (changesUrl) URL.revokeObjectURL(changesUrl);
     }
   } catch (error) {
     commandInterface = null;
@@ -653,17 +700,17 @@ async function startRun() {
     return;
   }
 
-  loadCompilerArchive().then(archive => {
+  try {
+    const archive = await loadCompilerArchive();
     if (!archive) {
       localStorage.removeItem('dosyan.tc201.ready');
-      pendingCompilerSource = source;
-      window.alert('Select your installed Turbo C 2.01 ZIP to continue.');
+      window.alert('Select your Turbo C 2.01 ZIP when you tap Run again.');
       return;
     }
-    return launchTurboC201(source, archive);
-  }).catch(error => {
-    showRunnerError(error?.message || 'The saved Turbo C 2.01 files could not be read.');
-  });
+    await launchTurboC201(buildTurboC201Bundle(archive, source));
+  } catch (error) {
+    window.alert(error?.message || 'The saved Turbo C 2.01 files could not be opened.');
+  }
 }
 
 function stopRun(message = 'PROGRAM STOPPED') {
@@ -686,6 +733,8 @@ function stopRun(message = 'PROGRAM STOPPED') {
 async function returnToEditor() {
   const current = commandInterface;
   commandInterface = null;
+  clearInterval(changesSaveTimer);
+  changesSaveTimer = null;
   programRunning = false;
   playbackQueue = [];
   playbackActive = false;
@@ -694,14 +743,16 @@ async function returnToEditor() {
   keyResume = null;
   updateRunControls();
   showCode();
-  dosboxPlayer.replaceChildren();
+
   if (current) {
+    await saveDosboxChanges(current);
     try {
       await current.exit();
     } catch {
       // The editor is already restored; a stopped emulator needs no further action.
     }
   }
+  dosboxPlayer.replaceChildren();
 }
 
 function editorSnapshot() {
@@ -1046,9 +1097,9 @@ compilerArchiveInput.addEventListener('change', async () => {
 
   try {
     const archive = new Uint8Array(await file.arrayBuffer());
-    buildTurboC201Bundle(archive, source);
+    const bundle = buildTurboC201Bundle(archive, source);
     await saveCompilerArchive(archive);
-    await launchTurboC201(source, archive);
+    await launchTurboC201(bundle);
   } catch (error) {
     window.alert(error?.message || 'The Turbo C 2.01 ZIP could not be imported.');
   }
@@ -1078,6 +1129,10 @@ function syncAppViewport() {
 syncAppViewport();
 window.visualViewport?.addEventListener('resize', syncAppViewport);
 window.addEventListener('resize', syncAppViewport);
+
+window.addEventListener('pagehide', () => {
+  void saveDosboxChanges(commandInterface);
+});
 
 window.addEventListener('beforeunload', () => {
   compilerWorker?.terminate();
