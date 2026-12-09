@@ -16,7 +16,6 @@
         <span class="save-state" id="save-state" aria-live="polite">Saved</span>
       </div>
       <div class="top-actions">
-        <button class="turbo-c-button" id="turbo-c-button" type="button" aria-label="Open Borland Turbo C 2.01" title="Borland Turbo C 2.01">TC 2.01</button>
         <button class="run-button" id="run-button" type="button" aria-label="Run program" title="Run">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" /></svg>
         </button>
@@ -46,23 +45,16 @@
         <button class="back-button" id="back-to-code" type="button" aria-label="Back to code" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
         </button>
+        <div id="dosbox-player" class="dosbox-player" aria-label="Turbo C program output"></div>
+        <p id="runner-error" class="runner-error" role="status" aria-live="polite" hidden></p>
+        <canvas id="graphics-canvas" width="640" height="480" aria-label="Program output" hidden></canvas>
+        <button class="back-button" id="back-to-code" type="button" aria-label="Back to code" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
       </section>
     </main>
 
-    <section class="turbo-c-view" id="turbo-c-view" hidden aria-label="Borland Turbo C 2.01 emulator">
-      <iframe
-        id="turbo-c-frame"
-        class="turbo-c-frame"
-        title="Borland Turbo C 2.01 running in DOSBox"
-        src="about:blank"
-        data-src="https://archive.org/embed/msdos_borland_turbo_c_2.01"
-        allow="fullscreen; autoplay"
-        allowfullscreen
-        loading="lazy"
-        referrerpolicy="strict-origin-when-cross-origin"
-      ></iframe>
-      <button class="turbo-c-back" id="turbo-c-back" type="button" aria-label="Back to Dosyan editor">Back to Dosyan</button>
-    </section>
+    <input id="turbo-c-archive" type="file" accept=".zip,application/zip" hidden>
 
     <nav class="shortcut-bar" id="shortcut-bar" aria-label="Editor shortcuts" hidden>
       <div class="shortcut-row">
