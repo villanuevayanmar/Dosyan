@@ -9,6 +9,14 @@
       "destination": "https://raw.githubusercontent.com/ZaneDubya/Small-C/master/:path*"
     },
     {
+      "source": "/jsdos-runtime/wlibzip.js",
+      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.js"
+    },
+    {
+      "source": "/jsdos-runtime/wlibzip.wasm",
+      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.wasm"
+    },
+    {
       "source": "/jsdos-runtime/:path*",
       "destination": "https://js-dos.com/v7/build/releases/latest/js-dos/:path*"
     },

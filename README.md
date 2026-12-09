@@ -1,58 +1,36 @@
 # Dosyan
 
-Dosyan - Yanmar is a phone-first C editor that runs C programs in the browser. Open the site to reach the source editor directly, tap the code to use the phone's normal keyboard, and press Run to compile and execute.
+Dosyan is a phone-first C editor. Its main Run button compiles and executes the current source with the real Borland Turbo C 2.01 compiler inside DOSBox, then leaves the program's native DOS output on screen.
 
-## What it uses
+## First run
 
-- **Editor:** Native HTML textarea with line numbers and syntax highlighting. Typing uses the device's browser keyboard; there is no simulated PC keyboard.
-- **Compiler:** The WCC browser toolchain, compiled to WebAssembly and executed in a Web Worker.
-- **Graphics:** A canvas renderer driven by graphics events emitted from the C program through Dosyan's `graphics.h` compatibility header.
-- **Storage:** Source code is autosaved in the current browser's local storage. It is not synced across devices.
+Dosyan does not include Borland's compiler files. On the first tap of Run, select your own Turbo C 2.01 ZIP. Two layouts are accepted:
 
-The compiler toolchain is fetched from the existing `/wccfiles.zip` route on first use. An internet connection is needed to load the site and that toolchain. There is no paid compiler API, database, or paid hosting dependency.
+- An installed Turbo C folder containing `BIN/TCC.EXE`, `INCLUDE`, `LIB`, and `BGI`.
+- The original `tc201.zip` installer archive containing `DISK1`, `DISK2`, and `DISK3`.
 
-## Supported C workflow
+For the original three-disk archive, DOSBox opens the Turbo C installer once. When it asks for the source drive, enter `C:` and choose **Start Installation**. Keep the destination as `C:\TC`. When setup exits, Dosyan automatically continues to compile the editor source. The installer is not shown again after its files have been saved.
 
-The bundled toolchain supports a useful subset of C and includes `stdio.h`. The browser smoke test compiles and runs a program using `printf` and checks that graphics events are emitted.
+The ZIP and installed DOSBox files are stored locally in this browser's IndexedDB. They are not uploaded to a Dosyan server and are not shared between devices or browsers. Clearing this site's browser storage removes the saved compiler installation.
 
-The worker automatically includes Dosyan's `graphics.h` compatibility header, so the school-style program can use `clrscr()` and `getch()` with only `#include <stdio.h>`, just like the known CTU Naga Extension lab example. These are compatibility shims, not standard C functions. `getch()` currently pauses output playback until the screen is tapped, but returns `0` immediately to the C program. The actual key is not yet delivered to C.
+## Normal editing and running
 
-This is not a complete ISO C library, a full Turbo C compiler, or a complete Borland BGI implementation. Standard input such as interactive `scanf()` is not wired to the phone keyboard.
+1. Edit the C source in the main editor. It autosaves in the current browser.
+2. Tap Run.
+3. Dosyan starts a fresh DOSBox session, compiles `MAIN.C` with `C:\TC\BIN\TCC.EXE`, links `GRAPHICS.LIB`, and runs `MAIN.EXE`.
+4. Successful compiler output is hidden. If compilation fails, the Turbo C diagnostics are shown. The program runs in DOSBox, so `printf`, `conio.h` input, BGI drawing, and program timing use the real DOS environment rather than the old canvas compatibility shim.
+5. Use Back to return to the editor.
 
-## Mobile editor shortcuts
+The DOSBox environment uses the files from the ZIP you supplied. BGI drivers and character fonts are included from that archive. Code that hard-codes a BGI path should use `C:\TC\BGI`.
 
-The shortcut strip is shown while the editor or Find field is focused. It provides: Shift selection mode; Tab indentation (Shift+Tab outdents); Find next; Undo; Redo; Up/Down/Left/Right/Home/End cursor movement; Save; Escape to dismiss the keyboard; and Ctrl/Alt modifier toggles. The editor itself remains a real textarea so normal Android keyboard input and selection continue to work.\n\n## Graphics compatibility
+## Editor
 
-The current header exposes these BGI-style names:
+The editor is a native HTML textarea with line numbers and syntax highlighting. It uses the phone's normal keyboard and provides shortcuts for indentation, find, undo/redo, cursor movement, save, and modifier keys. Source autosave uses the current browser's local storage; it is not cloud-synced.
 
-- Setup and screen: `initgraph`, `closegraph`, `restorecrtmode`, `cleardevice`, `clearviewport`, `clrscr`
-- Colors and drawing state: `setcolor`, `getcolor`, `setbkcolor`, `getbkcolor`, `setfillstyle`, `setlinestyle`, `setviewport`
-- Primitives: `line`, `rectangle`, `circle`, `ellipse`, `arc`, `putpixel`, `outtextxy`, `bar`, `bar3d`, `fillellipse`, `pieslice`, `sector`, `drawpoly`, `fillpoly`
-- Queries and timing: `getmaxx`, `getmaxy`, `getmaxcolor`, `graphresult`, `grapherrormsg`, `delay`, `getch`, `getche`, `kbhit`, `getpixel`
+## Other routes
 
-These names do not all have full Borland semantics. In particular, `getpixel()` currently returns 0, `kbhit()` returns 0, and `graphresult()` always returns `grOk`. `getch()` and `getche()` pause the browser's graphics-event playback at the point where the marker is processed; they do not provide true interactive character input to the C program. Fill patterns are currently simplified by the renderer rather than matching every BGI hatch pattern. Do not assume unsupported BGI functions are available.
-
-Graphics commands are flushed by the compatibility header and applied in order without an artificial frame wait after each drawing call. The browser presents the resulting canvas on its normal display refresh. Calls to `delay()` add an explicit pause to output playback at the requested point, up to 65,535 ms. The WASM program itself is not suspended by that playback pause yet. The C program itself runs in a worker with a 30-second execution limit so an infinite loop can be stopped without leaving the editor page blocked.
-
-## Editing and running
-
-1. Open Dosyan; the editor is the first screen.
-2. Tap the code to bring up the Android/browser keyboard.
-3. Edit the C source. Changes are autosaved in that browser.
-4. Tap Run. The editor switches to one full-screen black output surface. `printf()` text and BGI graphics appear together on the same screen.
-5. Drawing calls run without a forced wait between shapes; `delay()` controls explicit animation pauses, and `getch()` pauses the output until you tap anywhere. Back appears immediately.
-
-The full-screen output canvas opens when you tap Run. `printf()` and BGI drawing commands share that same screen, including programs that do not call `initgraph()`. Graphics events are flushed by the C compatibility header and drawn in order without an artificial per-operation frame delay. This does not currently provide a general-purpose interactive terminal or persistent virtual C filesystem.
-
-## Legacy DOSBox workspace
-
-The earlier js-dos/DOSBox and DWED experiment remains available at `/dosbox.html`. It is not the default experience. It requires a larger browser runtime and uses DOS-style controls, so it is not the recommended phone-first editor.
-
-## Borland Turbo C 2.01 mode
-
-The **TC 2.01** button opens the Internet Archive's official embedded DOSBox preview for Borland Turbo C 2.01. This runs the archived Turbo C environment rather than the WCC compiler used by the phone-first editor. Dosyan does not copy or re-host Borland's archived program files.
-
-The emulator is hosted by Internet Archive and requires an internet connection. Code typed into the Turbo C IDE stays inside that emulated DOS environment; it is not automatically transferred to the WCC editor or its local browser save. The archived release is a reference candidate, not confirmation that the school uses this exact version. We should compare it with the school's own installation when those files become available.
+- `/dosbox.html` is the earlier DOSBox + DWED + Small-C workspace. It is separate from the main editor and does not use Borland Turbo C.
+- `/bgi-lab.html` is the earlier browser-based graphics compatibility experiment. The main Run button no longer uses its WCC compiler or canvas graphics shim.
 
 ## Development
 
@@ -65,8 +43,8 @@ npm test
 npm run build
 ```
 
-`npm test` loads the browser toolchain, compiles and runs a C smoke program, checks graphics event output, and verifies the legacy DOSBox bundle wiring.
+The standard test suite checks the existing browser-toolchain experiment and builds synthetic Turbo C archives to test both installed-folder and original three-disk import layouts, source injection, DOSBox startup configuration, and invalid-archive handling.
 
-The optional `npm run test:dos` runs the older 16-bit Small-C/DOSBox integration test. It needs DOSBox installed locally. It is not part of the standard CI check because that legacy headless DOSBox run currently times out in the hosted runner.
+`npm run test:dos` runs the older Small-C/DOSBox integration test and requires DOSBox installed locally. It is not part of standard CI.
 
-See `THIRD_PARTY_NOTICES.md` for bundled and referenced software notices.
+See `THIRD_PARTY_NOTICES.md` for software notices.

@@ -182,7 +182,7 @@ assert.ok(mobileIndex.includes('id="run-button"'), 'homepage must provide a Run 
 assert.ok(mobileIndex.includes('id="code-highlight"'), 'homepage must include the syntax highlighting layer');
 assert.ok(mobileIndex.includes('id="line-numbers"'), 'homepage must include line numbers');
 assert.ok(mobileIndex.includes('id="output-view"'), 'homepage must include a program output view');
-assert.ok(!mobileIndex.includes('dosbox-player') && !mobileIndex.includes('F1'), 'homepage must not start the DOSBox or show PC function keys');
+assert.ok(mobileIndex.includes('id="dosbox-player"') && !mobileIndex.includes('F1'), 'homepage must reserve the hidden program-output surface without showing PC function keys');
 assert.ok(!mobileIndex.includes('virtual-keyboard'), 'homepage must not embed a simulated keyboard');
 assert.ok(mobileMain.includes('window.visualViewport'), 'mobile layout must track the browser viewport when the keyboard opens');
 assert.ok(mobileMain.includes('editor.focus({ preventScroll: true })'), 'returning to code must focus the real editor');
@@ -203,33 +203,37 @@ for (const handler of ['function undo()', 'function redo()', 'function findNext(
 
 
 assert.ok(mobileIndex.includes('id="back-to-code"'), 'output screen must have a back control');
-assert.ok(!mobileIndex.includes('id="console-output"'), 'stdio must not use a separate console pane');
-assert.ok(!mobileIndex.includes('id="run-status"'), 'output screen must not show compiler status text');
-assert.ok(!mobileIndex.includes('id="continue-program"'), 'getch must not require a separate Continue button');
-assert.ok(mobileMain.includes('function appendOutputText('), 'stdio must render into the graphics canvas');
-assert.ok(mobileMain.includes('ctx.fillText(character, outputTextCursor.x, outputTextCursor.y)'), 'stdio text must be drawn on the shared canvas');
-assert.ok(mobileMain.includes("outputView.addEventListener('pointerdown'"), 'tapping the output must resume getch');
+assert.ok(!mobileIndex.includes('id="console-output"'), 'program output must not use a separate console pane');
+assert.ok(!mobileIndex.includes('id="run-status"'), 'output must not show compiler status text');
+assert.ok(mobileIndex.includes('id="dosbox-player"'), 'program output must render inside the DOSBox player');
 assert.ok(mobileMain.includes("appShell.classList.add('output-mode')"), 'Run must switch to full-screen output mode');
-assert.ok(mobileMain.includes("action.method === 'TEXT'"), 'stdio chunks must be queued with graphics output');
 
-
-assert.ok(graphicsHeader.split('fflush(stdout)').length - 1 >= 15, 'graphics calls must flush events immediately for live animation');
-assert.ok(!mobileMain.includes("await new Promise(resolve => requestAnimationFrame(resolve))"), 'drawing calls must not insert a frame wait after every primitive');
-assert.ok(mobileMain.includes("action.method === 'DELAY'") && mobileMain.includes("setTimeout(resolve, duration)"), 'delay() must remain the explicit timed playback pause');
-assert.ok(mobileMain.includes("action.method === 'GETCH'") && mobileMain.includes("keyResume = resolve"), 'getch() must still pause playback until a tap');
-assert.ok(mobileMain.includes("backButton.hidden = false;"), 'Back control must appear as soon as output opens');
-
-
-const turboIndex = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const turboMain = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-const turboStyles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
+const turboIndex = mobileIndex;
+const turboMain = mobileMain;
+const turboStyles = mobileStyles;
 const readmeSource = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-assert.ok(turboIndex.includes('id="turbo-c-button"'), 'homepage must expose the Turbo C 2.01 mode');
-assert.ok(turboIndex.includes('id="turbo-c-frame"'), 'Turbo C mode must provide an emulator frame');
-assert.ok(turboIndex.includes('https://archive.org/embed/msdos_borland_turbo_c_2.01'), 'Turbo C mode must use the official Archive.org embed');
-assert.ok(turboIndex.includes('id="turbo-c-back"'), 'Turbo C mode must provide a return control');
-assert.ok(turboMain.includes('function openTurboC()') && turboMain.includes('turboCIframe.src = turboCIframe.dataset.src'), 'Turbo C emulator must load on demand');
-assert.ok(turboMain.includes('function closeTurboC()') && turboMain.includes("turboCBackButton.addEventListener('click', closeTurboC)"), 'Turbo C mode must be closable');
-assert.ok(turboStyles.includes('.turbo-c-view') && turboStyles.includes('.turbo-c-frame'), 'Turbo C mode must have a full-screen responsive layout');
-assert.ok(readmeSource.includes('not automatically transferred'), 'README must document the separate Turbo C and WCC environments');
-console.log('Borland Turbo C 2.01 emulator mode wiring passed.');
+assert.ok(turboIndex.includes('id="turbo-c-archive"'), 'first Run must accept the user-provided Turbo C archive');
+assert.ok(!turboIndex.includes('id="turbo-c-button"'), 'the separate Turbo C button must be removed');
+assert.ok(!turboIndex.includes('archive.org/embed/msdos_borland_turbo_c_2.01'), 'the editor must not use the separate Archive.org iframe');
+assert.ok(turboMain.includes("import { buildTurboC201Bundle } from './turbo-c201.js'"), 'Run must package the selected Turbo C files');
+assert.ok(turboMain.includes('dos.run(bundleUrl, changesUrl)'), 'Run must boot the packaged compiler inside DOSBox');
+assert.ok(turboMain.includes('await saveDosboxChanges(current)'), 'the installed compiler state must persist between sessions');
+assert.ok(turboMain.includes("indexedDB.open('dosyan-tc201'"), 'the supplied compiler archive must be stored locally');
+assert.ok(turboStyles.includes('.dosbox-player') && turboStyles.includes('.runner-error'), 'DOSBox output and compiler errors must have a responsive layout');
+assert.ok(readmeSource.includes('tc201.zip') && readmeSource.includes('not uploaded to a Dosyan server'), 'README must document supported archive formats and local-only storage');
+console.log('Integrated Turbo C 2.01 import, compile-and-run, and installation persistence wiring passed.');
+
+const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+for (const [file, expected] of [
+  ['wlibzip.js', 'https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.js'],
+  ['wlibzip.wasm', 'https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.wasm']
+]) {
+  assert.ok(
+    vercelConfig.rewrites.some(route =>
+      route.source === '/jsdos-runtime/' + file && route.destination === expected
+    ),
+    'js-dos 0.73.8 requires the matching ' + file + ' runtime asset'
+  );
+}
+console.log('js-dos v7 libzip runtime asset routes passed.');
+
