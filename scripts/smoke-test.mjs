@@ -222,3 +222,18 @@ assert.ok(turboMain.includes("indexedDB.open('dosyan-tc201'"), 'the supplied com
 assert.ok(turboStyles.includes('.dosbox-player') && turboStyles.includes('.runner-error'), 'DOSBox output and compiler errors must have a responsive layout');
 assert.ok(readmeSource.includes('tc201.zip') && readmeSource.includes('not uploaded to a Dosyan server'), 'README must document supported archive formats and local-only storage');
 console.log('Integrated Turbo C 2.01 import, compile-and-run, and installation persistence wiring passed.');
+
+const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+for (const [file, expected] of [
+  ['wlibzip.js', 'https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.js'],
+  ['wlibzip.wasm', 'https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.wasm']
+]) {
+  assert.ok(
+    vercelConfig.rewrites.some(route =>
+      route.source === '/jsdos-runtime/' + file && route.destination === expected
+    ),
+    'js-dos v7.0.73 requires the matching ' + file + ' runtime asset'
+  );
+}
+console.log('js-dos v7 libzip runtime asset routes passed.');
+
