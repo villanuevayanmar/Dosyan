@@ -10,11 +10,11 @@
     },
     {
       "source": "/jsdos-runtime/wlibzip.js",
-      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.js"
+      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.js"
     },
     {
       "source": "/jsdos-runtime/wlibzip.wasm",
-      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.7/dist/wlibzip.wasm"
+      "destination": "https://cdn.jsdelivr.net/npm/emulators@0.73.8/dist/wlibzip.wasm"
     },
     {
       "source": "/jsdos-runtime/:path*",
